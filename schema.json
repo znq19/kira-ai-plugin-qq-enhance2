@@ -300,13 +300,13 @@
         "name": "加群申请",
         "type": "switch",
         "default": false,
-        "hint": "别人申请加入 bot 管理的群时通知（审批需开启 qq_request 工具；SnowLuma 靠轮询发现）。"
+        "hint": "别人申请加入 bot 管理的群（含群成员邀请他人入群、待管理员审批）时通知（审批需开启 qq_request 工具；SnowLuma 靠轮询发现）。"
     },
     "request_group_invite": {
         "name": "群邀请",
         "type": "switch",
         "default": false,
-        "hint": "别人邀请 bot 进群时通知（审批需开启 qq_request 工具）。"
+        "hint": "别人邀请 bot 自己进群时通知（审批需开启 qq_request 工具）。"
     },
     "delete_friend": {
         "name": "删除好友",

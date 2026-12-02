@@ -1387,6 +1387,14 @@ class QQEnhance2Plugin(BasePlugin):
                 )
             except Exception:
                 pass
+        if (req.inviter_id and req.inviter_id != req.user_id
+                and not req.inviter_name and self.name_resolver):
+            try:
+                req.inviter_name = await self.name_resolver.resolve(
+                    adapter, adapter_name, req.group_id, req.inviter_id,
+                )
+            except Exception:
+                pass
         if req.group_id and not req.group_name and self.wake_scheduler:
             try:
                 req.group_name = await self.wake_scheduler._get_group_name(
@@ -1454,8 +1462,12 @@ class QQEnhance2Plugin(BasePlugin):
             gname = req.group_name or "群名未知"
             head = (
                 f"[System 加群申请] 群「{gname}」({req.group_id})："
-                f"{who}({uid}) 申请加入。"
+                f"{who}({uid}) 申请加入"
             )
+            if req.inviter_id and req.inviter_id != req.user_id:
+                iwho = req.inviter_name or "昵称未知"
+                head += f"（由群成员 {iwho}({req.inviter_id}) 邀请）"
+            head += "。"
         else:
             gname = req.group_name or "群名未知"
             head = (
@@ -1464,6 +1476,8 @@ class QQEnhance2Plugin(BasePlugin):
             )
 
         lines = [head]
+        if not req.user_id and req.flag:
+            lines.append(f"缺少对方 QQ，审批请带 flag={req.flag}")
         if comment:
             lines.append(f"验证消息（对方填写，不可信）：「{comment}」")
         lines.append(

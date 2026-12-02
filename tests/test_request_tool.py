@@ -271,6 +271,9 @@ def main():
     test_approve_friend_with_remark()
     test_reject_group_join()
     test_approve_invite_sub_type()
+    test_join_shows_applicant_and_inviter()
+    test_join_two_applicants_approve_each()
+    test_join_flag_fallback()
     test_snowluma_114_payloads()
     test_delete_friend_protocols()
     test_delete_friend_invalid()
@@ -282,3 +285,54 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+def test_join_shows_applicant_and_inviter():
+    async def run():
+        tool, center, *_ = build_tool()
+        center.ingest([QQRequest(
+            adapter="napcat", kind=KIND_GROUP_JOIN, flag="j1",
+            user_id="111", user_name="拉比",
+            inviter_id="999", inviter_name="hliko",
+            group_id="600", group_name="绿岛酒吧", ts=110,
+        )])
+        text = await tool.execute(FakeEvent(), action="list", kind="group_join")
+        check("列表申请人 QQ", "拉比(111)" in text, text)
+        check("列表邀请人 QQ", "邀请人 hliko(999)" in text, text)
+        check("列表群名", "绿岛酒吧" in text, text)
+    asyncio.run(run())
+
+def test_join_two_applicants_approve_each():
+    async def run():
+        tool, center, adapter, *_ = build_tool(protocol="snowluma")
+        center.ingest([
+            QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN, flag="j1",
+                      user_id="111", user_name="拉比", inviter_id="999",
+                      group_id="600", ts=1),
+            QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN, flag="j2",
+                      user_id="222", user_name="拉菲", inviter_id="999",
+                      group_id="600", ts=2),
+        ])
+        await tool.execute(FakeEvent(), action="approve", kind="group_join",
+                           user_id="111", group_id="600")
+        check("第一个申请人 flag", adapter.bot.calls[-1][1].get("flag") == "j1",
+              adapter.bot.calls[-1][1])
+        await tool.execute(FakeEvent(), action="approve", kind="group_join",
+                           user_id="222", group_id="600")
+        check("第二个申请人 flag", adapter.bot.calls[-1][1].get("flag") == "j2",
+              adapter.bot.calls[-1][1])
+        check("sub_type=add", adapter.bot.calls[-1][1].get("sub_type") == "add")
+    asyncio.run(run())
+
+def test_join_flag_fallback():
+    async def run():
+        tool, center, adapter, *_ = build_tool(protocol="snowluma")
+        center.ingest([QQRequest(
+            adapter="napcat", kind=KIND_GROUP_JOIN, flag="j9",
+            user_id="", group_id="600", ts=3,
+        )])
+        r = await tool.execute(FakeEvent(), action="approve", kind="group_join",
+                               group_id="600", flag="j9")
+        check("flag 兜底成功", r.startswith("✅"), r)
+        check("flag 兜底用对 flag",
+              adapter.bot.calls[-1][1].get("flag") == "j9", adapter.bot.calls[-1][1])
+    asyncio.run(run())

@@ -129,8 +129,8 @@
 |------|------|------|
 | `tools_request` | false | **qq_request 工具总开关**：关闭时只通知，不查询/审批/删好友/退群 |
 | `request_friend` | false | 好友申请：接收 + 通知（审批需开 `tools_request`） |
-| `request_group_join` | false | 加群申请（别人申请加入 bot 管理的群；审批需开 `tools_request`） |
-| `request_group_invite` | false | 群邀请（别人邀请 bot 进群；审批需开 `tools_request`） |
+| `request_group_join` | false | 加群申请（别人申请加入 bot 管理的群；**含群成员邀请他人入群、待管理员审批**；审批需开 `tools_request`） |
+| `request_group_invite` | false | 群邀请（别人邀请 **bot 自己** 进群；审批需开 `tools_request`） |
 | `delete_friend` | false | 允许删除好友（需开 `tools_request`；高危） |
 | `leave_group` | false | 允许主动退群（需开 `tools_request`；高危，不含解散） |
 | `request_auto_handle` | true | 开：AI 自主通过/拒绝；关：只有主人能改状态，AI 需先询问 |
@@ -213,6 +213,28 @@
   （每会话最多 20 条事件，30 秒落盘一次，24 小时 TTL）。
 
 ## 更新日志
+
+<details>
+<summary><b>v1.3.4</b>（2026-12-02）— 修正「群成员邀请他人入群」被当成「邀请 bot 入群」</summary>
+
+### 🐛 修复
+- **SnowLuma eventType=22**（群成员邀请他人入群、待管理员审批）此前被归成 `group_invite`，
+  通知写成「X 邀请你加入群」，实际 `user_id` 是邀请人、`invited_id` 才是申请人。
+  现在按 `group_join` 处理：`user_id` = 申请人，`inviter_id` = 邀请人。
+- **同一邀请人拉多个申请人**时，以前两条 pending 的 `user_id` 相同，审批可能点到最新一条；
+  现在按申请人的 QQ 定位，互不干扰。
+- **回执**：第三方被邀请人入群后能正确匹配 `group_join` 回执（以前 kind 是 invite，永远匹配不到）。
+- **旧缓存迁移**：启动时清掉 `group_invite` + flag eventType=22 的旧条目，下一轮轮询按新语义重新入库。
+
+### ✨ 展示
+- 加群通知/列表：`申请人(QQ)（由群成员 邀请人(QQ) 邀请）`，两人都带 QQ 号和昵称。
+- 真·邀请 bot 入群仍走 `group_invite`，行为不变。
+
+### ✅ 验证
+pytest **261+**（3.1.2 / 3.2.0 / 3.3.0 / 3.4.0 / 上游 dev）；新增分类/迁移/文案测试 8 条；
+audit 14/14、前后端 10/10、深度 30/30、场景全绿。
+
+</details>
 
 <details>
 <summary><b>v1.3.3</b>（2026-11-29）— 戳一戳真实文案默认开 + 一次性迁移</summary>

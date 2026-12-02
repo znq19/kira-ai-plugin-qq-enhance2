@@ -77,11 +77,38 @@ def _int_or_none(value: Any) -> int | None:
 
 
 def parse_snowluma_flag(flag: str) -> int | None:
-    """解析 SnowLuma 规范 flag，返回 eventType（1=加群，2/22=邀请）。"""
+    """解析 SnowLuma 规范 flag，返回 eventType（1=加群，2=邀请自己，22=邀请他人）。"""
     parts = _s(flag).split(":")
     if len(parts) != 6 or parts[0] != "slreq" or parts[1] != "1":
         return None
     return _int_or_none(parts[4])
+
+def classify_group_event(data: dict, self_id: str = "") -> tuple[str, str, str]:
+    """判定群请求，返回 `(kind, 可审批对象, 邀请人)`。
+
+    SnowLuma 把 eventType 2（邀请自己）和 22（群成员邀请他人、待管理员
+    审批）都映射成 `sub_type=invite`，但两者字段语义相反：
+
+    - eventType 2：`user_id` 是邀请人，`invited_id` 是 bot 自己；
+    - eventType 22：`user_id` 是邀请人，`invited_id` 才是申请人。
+
+    所以不能只看 `sub_type`。`invited_id` 缺失时用 flag 的 eventType 兜底；
+    旧版 SnowLuma 的 `invite:gid:uid` flag 只出现在"邀请自己"场景。
+    """
+    sub_type = _s(data.get("sub_type")) or "add"
+    uid = _id(data.get("user_id"))
+    if sub_type != "invite":
+        return KIND_GROUP_JOIN, uid, ""
+
+    invited = _id(data.get("invited_id"))
+    event_type = parse_snowluma_flag(data.get("flag"))
+    if event_type == 22:
+        return KIND_GROUP_JOIN, invited, uid
+    if event_type == 2:
+        return KIND_GROUP_INVITE, uid, uid
+    if invited and self_id and invited != str(self_id):
+        return KIND_GROUP_JOIN, invited, uid
+    return KIND_GROUP_INVITE, uid, uid
 
 
 @dataclass
@@ -93,6 +120,8 @@ class QQRequest:
     flag: str = ""
     user_id: str = ""
     user_name: str = ""
+    inviter_id: str = ""
+    inviter_name: str = ""
     group_id: str = ""
     group_name: str = ""
     comment: str = ""
@@ -156,14 +185,19 @@ def normalize_event(
         if not gid:
             return []
         sub_type = _s(data.get("sub_type")) or "add"
-        kind = KIND_GROUP_INVITE if sub_type == "invite" else KIND_GROUP_JOIN
-        uid = _id(data.get("user_id"))
-        # 邀请事件的 user_id 是邀请人（NapCat/LLOneBot 取 user2，SnowLuma 取
-        # fromUin）。若协议端给成了自己，视为未知，避免把 bot 显示成邀请人。
+        kind, uid, inviter = classify_group_event(data, self_id)
+        # LLOneBot 的"成员邀请他人"会以 add 事件下发，并带 invitor_id；
+        # 有就展示邀请人，没有不影响审批。
+        if kind == KIND_GROUP_JOIN and not inviter:
+            inviter = _id(data.get("invitor_id"))
+        # 邀请自己时，若协议端把 user_id 给成了自己，视为未知，避免把 bot
+        # 显示成邀请人；申请人（join）不会等于自己。
         if kind == KIND_GROUP_INVITE and self_id and uid == str(self_id):
             uid = ""
+            inviter = ""
         return [QQRequest(
             adapter=adapter, kind=kind, flag=flag, user_id=uid,
+            inviter_id=inviter,
             group_id=gid, comment=comment, ts=ts, source="event",
             extra={
                 "sub_type": sub_type,
@@ -184,25 +218,45 @@ def _from_snowluma_item(item: dict, adapter: str, self_id: str, ts: int) -> QQRe
         return None
 
     event_type = parse_snowluma_flag(flag)
-    is_invite = event_type in (2, 22)
-    if event_type is None:
-        # 无法解码 flag 时用语义判断：邀请的"申请人"就是邀请人本人
-        is_invite = bool(invitor) and requester == invitor
+    requester_name = _s(item.get("requester_nick"))
+    invitor_name = _s(item.get("invitor_nick"))
 
-    uid = requester
-    name = _s(item.get("requester_nick"))
-    if is_invite:
-        if not uid:
-            uid = invitor
-        if self_id and uid == str(self_id):
-            uid = ""
-            name = ""
+    if event_type == 22:
+        # 群成员邀请他人、待管理员审批：requester 才是申请人
+        kind, uid, inviter = KIND_GROUP_JOIN, requester, invitor
+        name, iname = requester_name, invitor_name
+    elif event_type == 2:
+        # 邀请 bot 自己：requester = invitor = 邀请人
+        kind = KIND_GROUP_INVITE
+        uid = inviter = invitor or requester
+        name, iname = invitor_name, invitor_name
+    else:
+        # 旧 flag / 无法解码：邀请的"申请人"就是邀请人本人
+        is_invite = bool(invitor) and requester == invitor
+        if is_invite:
+            kind = KIND_GROUP_INVITE
+            uid = inviter = invitor or requester
+            name, iname = invitor_name, invitor_name
+        else:
+            kind = KIND_GROUP_JOIN
+            uid = requester
+            inviter = invitor if (invitor and invitor != requester) else ""
+            name = requester_name
+            iname = invitor_name if inviter else ""
+
+    if kind == KIND_GROUP_INVITE and self_id and uid == str(self_id):
+        uid = ""
+        name = ""
+        inviter = ""
+        iname = ""
     return QQRequest(
         adapter=adapter,
-        kind=KIND_GROUP_INVITE if is_invite else KIND_GROUP_JOIN,
+        kind=kind,
         flag=flag,
         user_id=uid,
         user_name=name,
+        inviter_id=inviter,
+        inviter_name=iname,
         group_id=gid,
         group_name=_s(item.get("group_name")),
         comment=_s(item.get("message")),
@@ -223,9 +277,11 @@ def _from_napcat_like(
 
     if kind == KIND_GROUP_JOIN:
         # NapCat 没有 requester_uin，申请人 QQ 在 invitor_uin（user1，名字起错）；
-        # LLOneBot 两者都有，优先 requester_uin。
+        # LLOneBot 两者都有，优先 requester_uin，并额外带 invitor_id（真正的邀请人）。
         uid = _id(item.get("requester_uin")) or _id(item.get("invitor_uin"))
         name = _s(item.get("requester_nick")) or _s(item.get("invitor_nick"))
+        inviter = _id(item.get("invitor_id"))
+        iname = _s(item.get("invitor_nick")) if inviter else ""
     else:
         # 邀请：invitor_uin 在 NapCat/LLOneBot 取的是 user1（= 自己，错的）；
         # 真正的邀请人是 actor（user2）。事件路径不经过这里。
@@ -239,6 +295,8 @@ def _from_napcat_like(
             if actor and not (self_id and actor == str(self_id)):
                 uid = actor
                 name = ""
+        inviter = uid
+        iname = name
 
     return QQRequest(
         adapter=adapter,
@@ -246,6 +304,8 @@ def _from_napcat_like(
         flag=flag,
         user_id=uid,
         user_name=name,
+        inviter_id=inviter,
+        inviter_name=iname,
         group_id=gid,
         group_name=_s(item.get("group_name")),
         comment=_s(item.get("message")),
@@ -342,6 +402,25 @@ class RequestCenter:
                 continue
             if now - ts_f <= self._ttl:
                 self._seen[str(key)] = ts_f
+
+        # 1.3.4 迁移：旧版把 SnowLuma eventType=22（群成员邀请他人、待管理员
+        # 审批）误判成 group_invite，缓存里的 user_id 是邀请人。清掉这类条目，
+        # 让下一轮轮询按 group_join 重新入库（申请人、邀请人都正确）。
+        removed = 0
+        for key, req in list(self._pending.items()):
+            if req.kind == KIND_GROUP_INVITE and parse_snowluma_flag(req.flag) == 22:
+                self._pending.pop(key, None)
+                removed += 1
+        for key in list(self._seen):
+            parts = str(key).split("|")
+            if (len(parts) >= 3 and parts[1] == KIND_GROUP_INVITE
+                    and parse_snowluma_flag(parts[2]) == 22):
+                self._seen.pop(key, None)
+                removed += 1
+        if removed:
+            logger.info(
+                f"[QQ增强2] 请求缓存迁移: 清理 {removed} 条旧的群邀请误判条目"
+            )
         logger.info(
             f"[QQ增强2] 请求缓存已载入: {len(self._pending)} 条待处理 / "
             f"{len(self._seen)} 条去重记录"
@@ -399,8 +478,14 @@ class RequestCenter:
             if key in self._pending:
                 # 已有更新（例如轮询补全了昵称/群名），就地合并但不重复通知
                 old = self._pending[key]
+                if not old.user_id and req.user_id:
+                    old.user_id = req.user_id
                 if not old.user_name and req.user_name:
                     old.user_name = req.user_name
+                if not old.inviter_id and req.inviter_id:
+                    old.inviter_id = req.inviter_id
+                if not old.inviter_name and req.inviter_name:
+                    old.inviter_name = req.inviter_name
                 if not old.group_name and req.group_name:
                     old.group_name = req.group_name
                 if not old.comment and req.comment:

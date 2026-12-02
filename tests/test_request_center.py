@@ -13,6 +13,7 @@ import asyncio
 import json
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -227,8 +228,121 @@ def main():
     test_snowluma_242_system_msg()
     test_checked_filter_and_dedupe()
     test_dedupe_ttl()
+    test_snowluma_event_22_third_party_invite()
+    test_snowluma_event_2_self_invite()
+    test_legacy_self_invite()
+    test_snowluma_poll_22()
+    test_two_applicants_same_inviter_find()
+    test_migrate_old_invite22()
+    test_ingest_fills_missing_identity()
     print("\n=== request_center 全部通过 ===")
 
 
 if __name__ == "__main__":
     main()
+
+def test_snowluma_event_22_third_party_invite():
+    """SnowLuma eventType=22：user_id 是邀请人，invited_id 才是申请人。"""
+    req = normalize_event({
+        "post_type": "request", "request_type": "group", "sub_type": "invite",
+        "group_id": 188395693, "user_id": 3506046659,
+        "invited_id": 111111, "comment": "",
+        "flag": "slreq:1:1796212368671878:188395693:22:0",
+    }, "snowluma", SELF)[0]
+    check("22 → group_join", req.kind == KIND_GROUP_JOIN, req.kind)
+    check("22 申请人是 invited_id", req.user_id == "111111", req.user_id)
+    check("22 邀请人是 user_id", req.inviter_id == "3506046659", req.inviter_id)
+
+def test_snowluma_event_2_self_invite():
+    req = normalize_event({
+        "post_type": "request", "request_type": "group", "sub_type": "invite",
+        "group_id": 700, "user_id": 12345, "invited_id": 999, "comment": "",
+        "flag": "slreq:1:8:700:2:0",
+    }, "snowluma", SELF)[0]
+    check("eventType 2 → 群邀请", req.kind == KIND_GROUP_INVITE, req.kind)
+    check("eventType 2 邀请人", req.user_id == "12345", req.user_id)
+
+def test_legacy_self_invite():
+    req = normalize_event({
+        "post_type": "request", "request_type": "group", "sub_type": "invite",
+        "group_id": 700, "user_id": 12345, "comment": "",
+        "flag": "invite:700:12345",
+    }, "snowluma", SELF)[0]
+    check("旧 flag → 群邀请", req.kind == KIND_GROUP_INVITE, req.kind)
+    check("旧 flag 邀请人", req.user_id == "12345", req.user_id)
+
+def test_snowluma_poll_22():
+    payload = {"status": "ok", "data": [{
+        "group_id": 188395693, "group_name": "绿岛酒吧", "request_id": 9,
+        "requester_uin": 111111, "requester_nick": "拉比",
+        "invitor_uin": 3506046659, "invitor_nick": "hliko",
+        "message": "", "checked": False,
+        "flag": "slreq:1:9:188395693:22:0",
+    }]}
+    req = normalize_system_msg(payload, "snowluma", SELF)[0]
+    check("轮询 22 → group_join", req.kind == KIND_GROUP_JOIN, req.kind)
+    check("轮询 22 申请人=requester", req.user_id == "111111", req.user_id)
+    check("轮询 22 邀请人=invitor", req.inviter_id == "3506046659", req.inviter_id)
+    check("轮询 22 申请人昵称", req.user_name == "拉比", req.user_name)
+
+def test_two_applicants_same_inviter_find():
+    async def run():
+        center = RequestCenter(tempfile.mkdtemp(prefix="qqe2_req_"))
+        await center.start()
+        a = QQRequest(adapter="snowluma", kind=KIND_GROUP_JOIN,
+                      flag="slreq:1:1:600:22:0", user_id="111", group_id="600",
+                      inviter_id="999", ts=1)
+        b = QQRequest(adapter="snowluma", kind=KIND_GROUP_JOIN,
+                      flag="slreq:1:2:600:22:0", user_id="222", group_id="600",
+                      inviter_id="999", ts=2)
+        center.ingest([a, b])
+        found_a = center.find("snowluma", KIND_GROUP_JOIN, user_id="111")
+        found_b = center.find("snowluma", KIND_GROUP_JOIN, user_id="222")
+        check("按申请人找 a", found_a is not None and found_a.flag == a.flag)
+        check("按申请人找 b", found_b is not None and found_b.flag == b.flag)
+        found_f = center.find("snowluma", KIND_GROUP_JOIN, flag=b.flag)
+        check("按 flag 精确找", found_f is not None and found_f.flag == b.flag)
+    asyncio.run(run())
+
+def test_migrate_old_invite22():
+    async def run():
+        d = tempfile.mkdtemp(prefix="qqe2_req_")
+        now = int(time.time())
+        old = QQRequest(adapter="snowluma", kind=KIND_GROUP_INVITE,
+                        flag="slreq:1:5:600:22:0", user_id="999",
+                        group_id="600", ts=now)
+        keep = QQRequest(adapter="snowluma", kind=KIND_GROUP_JOIN,
+                         flag="slreq:1:6:600:1:0", user_id="222",
+                         group_id="600", ts=now)
+        Path(d, "requests.json").write_text(json.dumps({
+            "pending": [old.to_dict(), keep.to_dict()],
+            "seen": {
+                "snowluma|group_invite|slreq:1:5:600:22:0": now,
+                "snowluma|group_join|slreq:1:6:600:1:0": now,
+            },
+        }), encoding="utf-8")
+        center = RequestCenter(d)
+        await center.start()
+        kinds = {r.kind for r in center.pending("snowluma")}
+        check("旧 invite22 已清理", KIND_GROUP_INVITE not in kinds, kinds)
+        check("正常 join 保留", KIND_GROUP_JOIN in kinds, kinds)
+        check("旧 seen 已清理",
+              "snowluma|group_invite|slreq:1:5:600:22:0" not in center._seen)
+    asyncio.run(run())
+
+def test_ingest_fills_missing_identity():
+    async def run():
+        center = RequestCenter(tempfile.mkdtemp(prefix="qqe2_req_"))
+        await center.start()
+        center.ingest([QQRequest(
+            adapter="snowluma", kind=KIND_GROUP_JOIN, flag="f-fill",
+            user_id="", group_id="600", ts=1,
+        )])
+        center.ingest([QQRequest(
+            adapter="snowluma", kind=KIND_GROUP_JOIN, flag="f-fill",
+            user_id="111", inviter_id="999", group_id="600", ts=2,
+        )])
+        req = center.pending("snowluma")[0]
+        check("合并补全申请人", req.user_id == "111", req.user_id)
+        check("合并补全邀请人", req.inviter_id == "999", req.inviter_id)
+    asyncio.run(run())

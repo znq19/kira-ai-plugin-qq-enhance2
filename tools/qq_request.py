@@ -94,6 +94,10 @@ class QQRequestTool(BaseTool):
                 "type": "string",
                 "description": "群号（加群申请/群邀请/退群时用）",
             },
+            "flag": {
+                "type": "string",
+                "description": "仅当通知明确给出 request_flag 且缺少 QQ 号时使用；普通审批不要填",
+            },
             "reason": {
                 "type": "string",
                 "description": "拒绝理由（可选）",
@@ -150,6 +154,7 @@ class QQRequestTool(BaseTool):
         kind: str = "all",
         user_id: str = "",
         group_id: str = "",
+        flag: str = "",
         reason: str = "",
         remark: str = "",
         block: bool = False,
@@ -161,6 +166,7 @@ class QQRequestTool(BaseTool):
         kind = str(kind or "all").strip().lower()
         user_id = str(user_id or "").strip()
         group_id = str(group_id or "").strip()
+        flag = str(flag or "").strip()
 
         if not self.adapter:
             return "❌ QQ 适配器未就绪，请稍后再试。"
@@ -180,7 +186,9 @@ class QQRequestTool(BaseTool):
             if action == "list":
                 return self._do_list(kind)
             if action in ("approve", "reject"):
-                return await self._do_review(event, action, kind, user_id, group_id, reason, remark)
+                return await self._do_review(
+                    event, action, kind, user_id, group_id, reason, remark, flag,
+                )
             if action == "delete_friend":
                 return await self._do_delete_friend(user_id, block)
             if action == "leave_group":
@@ -231,6 +239,9 @@ class QQRequestTool(BaseTool):
         elif req.kind == KIND_GROUP_JOIN:
             gname = req.group_name or "群名未知"
             head = f"{idx}. [加群] 群「{gname}」({req.group_id}) ← {who}({uid})"
+            if req.inviter_id and req.inviter_id != req.user_id:
+                iwho = req.inviter_name or "昵称未知"
+                head += f"（邀请人 {iwho}({req.inviter_id})）"
         else:
             gname = req.group_name or "群名未知"
             head = f"{idx}. [邀请] 群「{gname}」({req.group_id}) ← {who}({uid})"
@@ -241,16 +252,18 @@ class QQRequestTool(BaseTool):
     async def _do_review(
         self, event: KiraMessageBatchEvent, action: str, kind: str,
         user_id: str, group_id: str, reason: str, remark: str,
+        flag: str = "",
     ) -> str:
         if kind not in _KINDS:
             return "❌ kind 必须是 friend / group_join / group_invite。"
         if not self.host.kind_enabled(kind):
             return f"❌ 未开启「{kind}」处理开关。"
-        if not user_id and not group_id:
+        if not user_id and not group_id and not flag:
             return "❌ 请提供 user_id（群申请可再带 group_id）。"
 
         req = self.center.find(
             self.adapter_name, kind, user_id=user_id, group_id=group_id,
+            flag=flag,
         )
         if req is None:
             return "没有找到对应的待处理申请（可能已被处理或已过期）。"
@@ -288,6 +301,9 @@ class QQRequestTool(BaseTool):
                 f"{who}({req.user_id}) 加入群"
                 f"「{req.group_name or req.group_id}」的申请"
             )
+            if req.inviter_id and req.inviter_id != req.user_id:
+                iwho = req.inviter_name or "昵称未知"
+                target += f"（邀请人 {iwho}({req.inviter_id})）"
         else:
             target = (
                 f"加入群「{req.group_name or req.group_id}」的邀请"
