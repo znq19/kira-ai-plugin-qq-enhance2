@@ -238,9 +238,6 @@ def main():
     print("\n=== request_center 全部通过 ===")
 
 
-if __name__ == "__main__":
-    main()
-
 def test_snowluma_event_22_third_party_invite():
     """SnowLuma eventType=22：user_id 是邀请人，invited_id 才是申请人。"""
     req = normalize_event({
@@ -346,3 +343,6 @@ def test_ingest_fills_missing_identity():
         check("合并补全申请人", req.user_id == "111", req.user_id)
         check("合并补全邀请人", req.inviter_id == "999", req.inviter_id)
     asyncio.run(run())
+
+if __name__ == "__main__":
+    main()

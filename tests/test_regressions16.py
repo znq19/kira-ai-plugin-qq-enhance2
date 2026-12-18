@@ -133,17 +133,22 @@ def test_avatar_reason_vlm_error():
     import qq_core.avatar_view as av
     clear_l1_cache()
     orig = av._desc_img
+    orig_resolve = getattr(av, "_resolve_desc_img", None)
 
     async def boom(**kw):
         raise RuntimeError("provider 502")
 
     av._desc_img = boom
+    if orig_resolve is not None:
+        av._resolve_desc_img = lambda: boom
     try:
         desc, reason = asyncio.run(describe_avatar_ex(
             "https://q1.qlogo.cn/g?b=qq&nk=2&s=640", vlm=object(), ttl=0,
         ))
     finally:
         av._desc_img = orig
+        if orig_resolve is not None:
+            av._resolve_desc_img = orig_resolve
         clear_l1_cache()
     check("VLM 异常 → 描述为空", desc == "", desc)
     check("VLM 异常 → 原因含异常信息", "识别失败" in reason and "provider 502" in reason, reason)
@@ -153,17 +158,22 @@ def test_avatar_reason_success_empty():
     import qq_core.avatar_view as av
     clear_l1_cache()
     orig = av._desc_img
+    orig_resolve = getattr(av, "_resolve_desc_img", None)
 
     async def ok(**kw):
         return "一只蓝猫"
 
     av._desc_img = ok
+    if orig_resolve is not None:
+        av._resolve_desc_img = lambda: ok
     try:
         desc, reason = asyncio.run(describe_avatar_ex(
             "https://q1.qlogo.cn/g?b=qq&nk=3&s=640", vlm=object(), ttl=0,
         ))
     finally:
         av._desc_img = orig
+        if orig_resolve is not None:
+            av._resolve_desc_img = orig_resolve
         clear_l1_cache()
     check("成功 → 返回描述", desc == "一只蓝猫", desc)
     check("成功 → 无失败原因", reason == "", reason)

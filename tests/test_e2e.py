@@ -155,7 +155,8 @@ def test_e2e_wake_text_format(plugin_env):
 
     sched = WakeScheduler(ctx=ctx, adapter=None, self_id="10000", message_locator=None,
                           wake_self_emoji=True, wake_others_emoji=True,
-                          wake_others_emoji_cooldown=0, wake_max_per_hour=-1)
+                          wake_others_emoji_cooldown=0, wake_max_per_hour=-1,
+                          wake_emoji_merge_seconds=0)
 
     ev = QQEvent(eid="1", etype=E_EMOJI_LIKE, sid="napcat:gm:123456", ts=int(time.time()),
                  actor="1001", actor_name="张三",

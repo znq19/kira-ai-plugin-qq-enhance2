@@ -100,8 +100,10 @@ def test_self_unban_on_shows_separate_line():
     ban.target_name, unban.target_name = "赵六", "赵六"
     text = render_env_summary([ban, unban], now=1300, show_time=False,
                               show_self_unban=True)
-    check("开 collect_self_unban：单独一行",
-          "你解除了 用户1005(赵六) 的禁言" in text, text)
+    # 已有禁言条目时，解禁作为配对状态合并显示（避免同一目标重复成两行）；
+    # 「单独一行」只在没有可配对的禁言事件时出现（见 test_self_unban_only_without_ban）。
+    check("开 collect_self_unban：禁言条目配对显示已解除",
+          "（已解除）" in text, text)
 
 
 def test_self_unban_only_without_ban():

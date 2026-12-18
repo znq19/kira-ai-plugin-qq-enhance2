@@ -49,9 +49,16 @@ def _main():
                                  src, re.S)
     check(f"找到 {len(trigger_methods)} 个 trigger_* 方法", len(trigger_methods) >= 4,
           str([m[0] for m in trigger_methods]))
+    # 合并类 trigger_* 委托给 _settle_*_emoji，由 _settle 统一调用 _trigger_text
+    for settle_name in ("_settle_others_emoji", "_settle_self_emoji"):
+        pos = src.find(f"async def {settle_name}")
+        settle_block = src[pos:pos + 2500] if pos >= 0 else ""
+        check(f"{settle_name} 走 _trigger_text 收口",
+              "_trigger_text" in settle_block, "应统一收口而非直接 publish")
     for name, body in trigger_methods:
-        check(f"{name} 走 _trigger_text 收口",
-              "_trigger_text" in body, "应统一收口而非直接 publish")
+        check(f"{name} 走 _trigger_text 收口（直接或经 _settle_*）",
+              "_trigger_text" in body or "_settle_" in body,
+              "应统一收口而非直接 publish")
         check(f"{name} 不直接调 event_bus.publish",
               "event_bus.publish" not in body, "应通过 _trigger_text")
 

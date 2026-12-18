@@ -76,7 +76,14 @@ def _main():
     ev2 = QQEvent("2", E_BAN, SID, NOW, actor="8888", actor_name="带\n换行",
                   target="1007", target_name="带\r回车", extra={"duration": 60})
     summary2 = render_env_summary([ev2])
-    check("渲染结果保持单行", "\n" not in summary2 and "\r" not in summary2, repr(summary2))
+    # 群动态摘要固定为「标题行 + 每条事件一行」；昵称里的换行/回车必须被净化，
+    # 不能把单条事件拆成额外行。
+    lines2 = summary2.splitlines()
+    check("渲染结果保持单行（换行不会破坏条目）",
+          len(lines2) == 2 and "\r" not in summary2
+          and lines2[0].startswith("[群动态·截至")
+          and lines2[1].startswith("· "),
+          repr(summary2))
 
 
     print("\n=== 50. emoji 必须保留（不能过度净化）===")

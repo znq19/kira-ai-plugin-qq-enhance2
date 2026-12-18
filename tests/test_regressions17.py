@@ -11,7 +11,9 @@
 """
 
 import asyncio
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -32,26 +34,42 @@ def check(name, cond, detail=""):
 
 
 URL = "https://p.qlogo.cn/gh/115985242/115985242/640"
+_TMPDIR = tempfile.mkdtemp(prefix="qqe2_avatar_")
+
+
+def _fake_path(name: str) -> str:
+    """v3.5.x 的 Image(path) 要求本地文件真实存在，测试桩需落一个占位文件。"""
+    path = os.path.join(_TMPDIR, name)
+    with open(path, "wb") as fh:
+        fh.write(b"\xff\xd8\xff\xd9")
+    return path
 
 
 def _run_with(prepare, desc, timeout=20.0):
     """用替身跑一次 describe_avatar_ex。"""
     orig_prepare, orig_desc = av._prepare_image, av._desc_img
+    orig_resolve = getattr(av, "_resolve_desc_img", None)
     av._prepare_image = prepare
     av._desc_img = desc
+    if orig_resolve is not None:
+        # 3.x 框架自带 desc_img 时插件优先用框架实现；测试替身需同时钉住解析口。
+        av._resolve_desc_img = lambda: desc
     av.clear_l1_cache()
     try:
         return asyncio.run(av.describe_avatar_ex(URL, vlm=object(), ttl=0, timeout=timeout))
     finally:
         av._prepare_image, av._desc_img = orig_prepare, orig_desc
+        if orig_resolve is not None:
+            av._resolve_desc_img = orig_resolve
         av.clear_l1_cache()
 
 
 def test_vlm_gets_local_path():
     seen = {}
+    fake_path = _fake_path("fake_avatar.jpg")
 
     async def prepare(url, timeout=av.DOWNLOAD_TIMEOUT):
-        return "/tmp/fake_avatar.jpg", "md5-abc"
+        return fake_path, "md5-abc"
 
     async def desc(**kw):
         img = kw.get("image")
@@ -61,7 +79,7 @@ def test_vlm_gets_local_path():
 
     d, reason = _run_with(prepare, desc)
     check("VLM 拿到的是本地文件元素（不会二次下载）", seen.get("file_type") == "path", seen)
-    check("文件指向下载好的本地路径", seen.get("file") == "/tmp/fake_avatar.jpg", seen)
+    check("文件指向下载好的本地路径", seen.get("file") == fake_path, seen)
     check("识别成功", d == "一只蓝猫" and reason == "", (d, reason))
 
 
@@ -93,7 +111,7 @@ def test_download_time_not_counted_in_vlm_timeout():
     """下载花 0.3s、VLM 花 0.01s，VLM 超时设 0.05s → 仍应成功。"""
     async def prepare(url, timeout=av.DOWNLOAD_TIMEOUT):
         await asyncio.sleep(0.3)
-        return "/tmp/fake2.jpg", "md5-2"
+        return _fake_path("fake2.jpg"), "md5-2"
 
     async def desc(**kw):
         await asyncio.sleep(0.01)
@@ -105,7 +123,7 @@ def test_download_time_not_counted_in_vlm_timeout():
 
 def test_vlm_timeout_still_works():
     async def prepare(url, timeout=av.DOWNLOAD_TIMEOUT):
-        return "/tmp/fake3.jpg", "md5-3"
+        return _fake_path("fake3.jpg"), "md5-3"
 
     async def desc(**kw):
         await asyncio.sleep(0.5)

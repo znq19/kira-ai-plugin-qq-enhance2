@@ -283,9 +283,6 @@ def main():
     print("\n=== request_tool 全部通过 ===")
 
 
-if __name__ == "__main__":
-    main()
-
 def test_join_shows_applicant_and_inviter():
     async def run():
         tool, center, *_ = build_tool()
@@ -336,3 +333,6 @@ def test_join_flag_fallback():
         check("flag 兜底用对 flag",
               adapter.bot.calls[-1][1].get("flag") == "j9", adapter.bot.calls[-1][1])
     asyncio.run(run())
+
+if __name__ == "__main__":
+    main()

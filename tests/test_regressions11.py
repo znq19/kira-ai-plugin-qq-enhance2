@@ -6,7 +6,9 @@
 57. 头像描述缓存：L1（URL+TTL）+ L2（框架 ImageDescCache，按内容 md5）
 """
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -192,19 +194,23 @@ class FakeCtx:
         self.config = {"locale": {"lang": "zh"}}
 
 
+_AVATAR_TMP = tempfile.mkdtemp(prefix="qqe2_reg11_avatar_")
+
+
 async def _fake_prepare(url, need_md5=False):
-    """替身：不联网，固定内容 md5。"""
-    class _Img:
-        md5 = "md5-abc"
-    return _Img(), ("md5-abc" if need_md5 else "")
+    """替身：不联网，落一个真实文件（3.x Image(path) 要求存在）并固定内容 md5。"""
+    path = os.path.join(_AVATAR_TMP, f"avatar_{abs(hash(url))}.jpg")
+    with open(path, "wb") as fh:
+        fh.write(b"\xff\xd8\xff\xd9")
+    return path, "md5-abc"
 
 
-def _run_avatar_test(ttl, urls, md5_value="md5-abc"):
+def _run_avatar_test(ttl, urls, md5_value="md5-abc", cache=None):
     """跑一组 describe_avatar，返回 (VLM 调用次数, 描述列表, fake_cache)。"""
     import qq_core.avatar_view as av
 
     av.clear_l1_cache()
-    cache = FakeImageCache()
+    cache = cache if cache is not None else FakeImageCache()
     calls = {"n": 0}
 
     async def fake_desc_img(client=None, image=None, prompt=None, lang=None):
@@ -213,17 +219,22 @@ def _run_avatar_test(ttl, urls, md5_value="md5-abc"):
 
     orig_desc = av._desc_img
     orig_prepare = av._prepare_image
+    orig_resolve = getattr(av, "_resolve_desc_img", None)
 
     async def fake_prepare(url, need_md5=False):
         return await _fake_prepare(url, need_md5)
 
     av._desc_img = fake_desc_img
+    if orig_resolve is not None:
+        av._resolve_desc_img = lambda: fake_desc_img
     av._prepare_image = fake_prepare
     try:
         ctx = FakeCtx(cache)
         results = [asyncio.run(av.describe_avatar(u, ctx=ctx, ttl=ttl)) for u in urls]
     finally:
         av._desc_img = orig_desc
+        if orig_resolve is not None:
+            av._resolve_desc_img = orig_resolve
         av._prepare_image = orig_prepare
         av.clear_l1_cache()
     return calls["n"], results, cache
@@ -237,7 +248,7 @@ def test_avatar_l1_and_l2():
 
     # 清 L1 → 换 URL 但内容相同 → 走 L2，不再调 VLM
     import qq_core.avatar_view as av
-    n2, results2, cache2 = _run_avatar_test(60, ["https://x/a.png?v=2"])
+    n2, results2, cache2 = _run_avatar_test(60, ["https://x/a.png?v=2"], cache=cache)
     check("L2 命中（同内容不同 URL）不重复识别", n2 == 0 and results2[0] == "一个蓝发女孩头像", (n2, results2))
 
 

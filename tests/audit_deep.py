@@ -87,16 +87,17 @@ def v5_base_tool():
 
 
 def v6_session_fields():
-    """Session 构造字段（adapter_name/session_type/session_id）。"""
+    """Session 构造字段（adapter_name/session_type + session_id 或 3.5.2+ 的 peer_id）。"""
     sys.path.insert(0, "/var/minis/workspace/qq_enhance2_design/kiraai312")
     from core.chat.session import Session
     sig = inspect.signature(Session.__init__)
     p = list(sig.parameters.keys())
-    need = ["adapter_name", "session_type", "session_id"]
-    missing = [n for n in need if n not in p]
+    missing = [n for n in ("adapter_name", "session_type") if n not in p]
+    if "session_id" not in p and "peer_id" not in p:
+        missing.append("session_id/peer_id")
     if missing:
         return False, f"Session 缺字段 {missing}: {p}"
-    return True, f"Session 字段完整"
+    return True, "Session 字段完整"
 
 
 def v7_kira_im_message():
