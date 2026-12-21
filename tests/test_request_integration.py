@@ -456,11 +456,41 @@ def test_snowluma_22_notice_and_pending():
         await stop(inst)
     asyncio.run(run())
 
+def test_legacy_snowluma_poll_fills_applicant_from_ignored_notifies():
+    """旧版 SnowLuma（1.14.20）：列表行缺申请人 QQ → get_group_ignored_notifies 补全。"""
+    async def run():
+        legacy_row = {
+            "group_id": GID, "group_name": "绿岛酒吧", "request_id": 1797832968533576,
+            "requester_uin": 0, "requester_nick": "", "invitor_uin": 0, "invitor_nick": "",
+            "message": "", "checked": False,
+            "flag": f"slreq:1:1797832968533576:{GID}:2:0",
+        }
+        ignored_row = dict(legacy_row, requester_uin=2336377720,
+                           requester_nick="没礼帽", message="让我进群")
+        adapter, queue, calls = make_real_adapter(
+            self_id=SELF_ID, adapter_name="snowluma",
+            api_overrides={
+                "get_group_system_msg": lambda p: {"status": "ok", "data": [legacy_row]},
+                "get_group_ignored_notifies": lambda p: {"status": "ok", "data": [ignored_row]},
+            },
+        )
+        inst, published = await build_plugin(adapter, {"request_group_join": True})
+        await inst._scan_group_requests(silent=True)
+        pend = inst.request_center.pending("snowluma")
+        check("轮询入库 1 条", len(pend) == 1, str(pend))
+        check("申请人 QQ 补全", pend[0].user_id == "2336377720", pend[0].user_id)
+        check("昵称补全", pend[0].user_name == "没礼帽", pend[0].user_name)
+        check("调用了 get_group_ignored_notifies",
+              any(a == "get_group_ignored_notifies" for a, _ in calls), str(calls))
+        await stop(inst)
+    asyncio.run(run())
+
 def main():
     test_friend_request_notify_and_approve()
     test_snowluma_22_notice_and_pending()
     test_patch_path_end_to_end()
     test_poll_path_end_to_end()
+    test_legacy_snowluma_poll_fills_applicant_from_ignored_notifies()
     test_hot_reload_no_residue()
     test_new_adapter_instance_rebind()
     test_im_delivery_path()
