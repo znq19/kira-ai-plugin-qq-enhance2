@@ -472,3 +472,12 @@ def test_avatar_describe_default_calls_vlm():
     out = asyncio.run(tool.execute(_Ev("3003003"), user_id="1001"))
     assert calls["n"] == 1, calls
     assert "一个卡通头像" in out, out
+
+
+def test_profile_look_avatar_string_false():
+    """look_avatar 传字符串 "false" 不能被 bool() 当成 True（否则会误触发视觉模型）。"""
+    from qq_core.fmt import safe_bool
+    assert safe_bool("false") is False
+    assert safe_bool("true") is True
+    assert safe_bool("0") is False
+    assert safe_bool("maybe", True) is True

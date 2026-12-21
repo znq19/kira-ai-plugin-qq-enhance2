@@ -1342,7 +1342,19 @@ class QQEnhance2Plugin(BasePlugin):
         except RuntimeError:  # 事件循环已关闭（卸载中）
             return
         self._request_tasks.add(task)
-        task.add_done_callback(self._request_tasks.discard)
+        task.add_done_callback(self._on_request_task_done)
+
+    def _on_request_task_done(self, task: asyncio.Task) -> None:
+        """回收后台任务：移除引用并记录未处理异常（避免静默 Task exception）。"""
+        self._request_tasks.discard(task)
+        if task.cancelled():
+            return
+        try:
+            exc = task.exception()
+        except Exception:
+            return
+        if exc is not None:
+            logger.error(f"[QQ增强2] 处理 request 事件异常: {type(exc).__name__}: {exc}")
 
     def _ensure_request_hook(self, adapter_name: str, client) -> str:
         """幂等地给客户端装 request 钩子（原生优先，补丁兜底）。"""
@@ -2119,9 +2131,15 @@ class QQEnhance2Plugin(BasePlugin):
                 return
 
         if self.debug_log:
+            # v3.5.x 的 BaseAdapter 只有 .info.name，没有 .name —— 旧写法恒打印 (未解析)
+            adapter_label = (
+                getattr(getattr(cur_adapter, "info", None), "name", "")
+                or getattr(cur_adapter, "name", "")
+                or "(未解析)"
+            )
             logger.info(
                 f"[QQ增强2] 注入工具: profile={self.tools_profile} "
-                f"adapter={getattr(cur_adapter, 'name', '') or '(未解析)'}"
+                f"adapter={adapter_label}"
             )
 
         if self.tools_profile:

@@ -336,3 +336,56 @@ def test_join_flag_fallback():
 
 if __name__ == "__main__":
     main()
+
+
+def test_group_join_retry_after_stale_flag():
+    """审批失败（旧 flag 被重新提交顶掉）→ 刷新缓存 → 换新 flag 重试一次。"""
+    async def run():
+        tool, center, adapter, ctx, host = build_tool()
+        req = QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN, flag="old-flag",
+                        user_id="2336377720", user_name="没礼帽", group_id="700",
+                        group_name="绿岛", ts=100)
+        center.ingest([req])
+        calls = []
+
+        async def send_action(action, params=None, timeout=10.0):
+            calls.append((action, dict(params or {})))
+            if len(calls) == 1:
+                return {"status": "failed", "retcode": 1200,
+                        "wording": "group request not found"}
+            return {"status": "ok", "data": {}}
+
+        adapter.bot.send_action = send_action
+        scanned = []
+
+        async def _scan(silent=False):
+            scanned.append(silent)
+            center.ingest([QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN,
+                                     flag="new-flag", user_id="2336377720",
+                                     user_name="没礼帽", group_id="700",
+                                     group_name="绿岛", ts=200)])
+
+        host._scan_group_requests = _scan
+        text = await tool.execute(FakeEvent(), action="approve", kind="group_join",
+                                  user_id="2336377720", group_id="700")
+        check("失败后刷新缓存", scanned == [True], str(scanned))
+        check("调用两次且第二次用新 flag",
+              len(calls) == 2 and calls[1][1]["flag"] == "new-flag", str(calls))
+        check("重试成功返回已通过", text.startswith("✅"), text)
+        check("新旧条目都已从待处理移除",
+              center.find("napcat", KIND_GROUP_JOIN, user_id="2336377720") is None,
+              str(center.pending("napcat")))
+    asyncio.run(run())
+
+
+def test_delete_friend_block_string_false():
+    """block 传字符串 "false" 不能被 bool() 当成 True（否则会误拉黑）。"""
+    async def run():
+        tool, _, adapter, *_ = build_tool(protocol="napcat")
+        await tool.execute(FakeEvent(), action="delete_friend",
+                           user_id="2386319623", block="false")
+        action, params = adapter.bot.calls[-1]
+        check("字符串 false → temp_block=False", params.get("temp_block") is False, params)
+        check("返回文案不写已拉黑", "已拉黑" not in await tool.execute(
+            FakeEvent(), action="delete_friend", user_id="2386319623", block="false"))
+    asyncio.run(run())

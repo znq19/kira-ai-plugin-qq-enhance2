@@ -149,6 +149,9 @@ class QQGroupProfileTool(BaseTool):
         Returns:
             操作结果文本。
         """
+        _fmt = _load_qq_core("fmt")
+        if _fmt is not None and hasattr(_fmt, "safe_bool"):
+            look_group_avatar = _fmt.safe_bool(look_group_avatar, False)
         if not self.adapter or not getattr(self.adapter, "bot", None):
             return (
                 "错误：当前账号的适配器不可用（未绑定或尚未连接）。\n"
@@ -159,7 +162,8 @@ class QQGroupProfileTool(BaseTool):
         if not event.is_group_message():
             return "错误：此工具仅在群聊中可用。"
 
-        group_id = event.session.session_id
+        group_id = (getattr(event.session, "peer_id", None)
+                    or getattr(event.session, "session_id", "") or "")
 
         # 只读：看本群（群名/人数/群头像）——与"看成员"分开，避免和 user_id 语义打架
         if look_group_avatar:

@@ -115,26 +115,54 @@ def test_llonebot_system_msg():
 
 
 def test_snowluma_system_msg():
+    """SnowLuma 统一数组：新旧两代 eventType 语义相反（2026-12-21 线上实证）。
+
+    ≤2.4.0：加群申请=2、邀请 bot 自己=10、成员邀请他人=22（wire 值被二次映射）
+    ≥2.4.1：加群申请=1、邀请 bot 自己=2（target_uin=bot）、成员邀请他人=22
+    """
     payload = {"status": "ok", "data": [
-        {
+        {   # 新版 SnowLuma（>=2.4.1）普通加群：eventType=1
             "group_id": 500, "group_name": "G", "request_id": 3,
             "requester_uin": 2386319623, "requester_nick": "拾雨",
+            "target_uin": 2386319623, "target_nick": "拾雨",
             "invitor_uin": 0, "invitor_nick": "", "message": "hi",
             "checked": False, "flag": "slreq:1:3:500:1:0",
         },
-        {
+        {   # 旧版 SnowLuma（<=2.4.0）的"邀请 bot 自己"：eventType=10
             "group_id": 600, "group_name": "H", "request_id": 4,
             "requester_uin": 12345, "requester_nick": "邀请人",
             "invitor_uin": 12345, "invitor_nick": "邀请人", "message": "",
-            "checked": False, "flag": "slreq:1:4:600:2:0",
+            "checked": False, "flag": "slreq:1:4:600:10:0",
+        },
+        {   # 新版 SnowLuma 的"邀请 bot 自己"：eventType=2 + target_uin=bot
+            "group_id": 600, "group_name": "H", "request_id": 5,
+            "requester_uin": 12345, "requester_nick": "邀请人",
+            "target_uin": 999, "target_nick": "bot",
+            "invitor_uin": 12345, "invitor_nick": "邀请人", "message": "",
+            "checked": False, "flag": "slreq:1:5:600:2:0",
+        },
+        {   # 旧版 SnowLuma 的真加群申请：eventType=2（无 target 字段）—— 线上踩坑
+            "group_id": 700, "group_name": "I", "request_id": 6,
+            "requester_uin": 2336377720, "requester_nick": "没礼帽",
+            "invitor_uin": 0, "invitor_nick": "", "message": "",
+            "checked": False, "flag": "slreq:1:6:700:2:0",
         },
     ]}
     reqs = normalize_system_msg(payload, "snowluma", SELF)
-    by_kind = {r.kind: r for r in reqs}
-    check("SL add → join", by_kind[KIND_GROUP_JOIN].user_id == "2386319623")
-    check("SL invite → invite", by_kind[KIND_GROUP_INVITE].user_id == "12345")
+    by_flag = {r.flag: r for r in reqs}
+    check("SL 新版 add → join", by_flag["slreq:1:3:500:1:0"].kind == KIND_GROUP_JOIN
+          and by_flag["slreq:1:3:500:1:0"].user_id == "2386319623")
+    check("SL 旧版自邀(10) → invite",
+          by_flag["slreq:1:4:600:10:0"].kind == KIND_GROUP_INVITE,
+          by_flag["slreq:1:4:600:10:0"].kind)
+    check("SL 新版自邀(2+target=bot) → invite",
+          by_flag["slreq:1:5:600:2:0"].kind == KIND_GROUP_INVITE,
+          by_flag["slreq:1:5:600:2:0"].kind)
+    check("SL 旧版加群(2，无 target) → join（本次修复核心）",
+          by_flag["slreq:1:6:700:2:0"].kind == KIND_GROUP_JOIN
+          and by_flag["slreq:1:6:700:2:0"].user_id == "2336377720",
+          by_flag["slreq:1:6:700:2:0"].kind)
     check("SL flag 解析", parse_snowluma_flag("slreq:1:4:600:2:0") == 2)
-
 
 def test_snowluma_242_system_msg():
     """SnowLuma 2.4.2：多出 target/invitor/operator *_status 字段；邀请人未知时不丢弃。"""
@@ -346,3 +374,84 @@ def test_ingest_fills_missing_identity():
 
 if __name__ == "__main__":
     main()
+
+
+def test_snowluma_old_event_type_2_join_event():
+    """旧 SnowLuma（≤2.4.0）把真加群申请标成 eventType=2：
+    只要 invited_id 不是 bot 自己，就必须按加群申请处理（不能当"邀请自己"丢掉）。"""
+    req = normalize_event({
+        "post_type": "request", "request_type": "group", "sub_type": "invite",
+        "group_id": 700, "user_id": 3506046659, "invited_id": 2336377720,
+        "comment": "", "flag": "slreq:1:7:700:2:0",
+    }, "snowluma", SELF)[0]
+    check("旧版 2 + invited!=self → group_join", req.kind == KIND_GROUP_JOIN, req.kind)
+    check("旧版 2 申请人=invited_id", req.user_id == "2336377720", req.user_id)
+    check("旧版 2 邀请人=user_id", req.inviter_id == "3506046659", req.inviter_id)
+
+
+def test_request_center_migrates_event_type_2_invites():
+    """1.3.6 迁移：旧缓存里 kind=group_invite 且 flag eventType=2 的条目要清掉，
+    下一轮轮询会按 group_join 重新入库；eventType=10 的真自邀保留。"""
+    async def run():
+        d = tempfile.mkdtemp(prefix="qqe2_mig_")
+        path = Path(d) / "requests.json"
+        now = time.time()
+        path.write_text(json.dumps({
+            "pending": [
+                {"adapter": "snowluma", "kind": KIND_GROUP_INVITE,
+                 "flag": "slreq:1:9:700:2:0", "user_id": "2336377720",
+                 "group_id": "700", "ts": now},
+                {"adapter": "snowluma", "kind": KIND_GROUP_INVITE,
+                 "flag": "slreq:1:10:700:10:0", "user_id": "12345",
+                 "group_id": "700", "ts": now},
+            ],
+            "seen": {"snowluma|group_invite|slreq:1:9:700:2:0": now},
+        }), encoding="utf-8")
+        center = RequestCenter(d)
+        await center.start()
+        flags = {r.flag: r.kind for r in center._pending.values()}
+        check("eventType=2 的误判邀请被清掉", "slreq:1:9:700:2:0" not in flags, str(flags))
+        check("eventType=10 的真自邀保留",
+              flags.get("slreq:1:10:700:10:0") == KIND_GROUP_INVITE, str(flags))
+        check("对应 seen 也被清掉",
+              "snowluma|group_invite|slreq:1:9:700:2:0" not in center._seen)
+    asyncio.run(run())
+
+
+def test_request_center_tolerates_odd_cache_shapes():
+    """损坏/异形的 requests.json 不得让 start() 抛异常。"""
+    async def run():
+        d = tempfile.mkdtemp(prefix="qqe2_odd_")
+        path = Path(d) / "requests.json"
+        path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+        c1 = RequestCenter(d)
+        await c1.start()
+        check("列表形状缓存被忽略不崩", c1._pending == {} and c1._seen == {})
+        path.write_text(json.dumps({"pending": {"a": 1}, "seen": ["x"]}), encoding="utf-8")
+        c2 = RequestCenter(d)
+        await c2.start()
+        check("字段类型异常缓存不崩", c2._pending == {} and c2._seen == {})
+    asyncio.run(run())
+
+
+def test_qqrequest_from_dict_coerces_bad_types():
+    """坏缓存字段类型（ts 非数字 / 字段为 None / extra 非 dict）不崩。"""
+    from qq_core.request_center import QQRequest
+    r = QQRequest.from_dict({
+        "adapter": "snowluma", "kind": KIND_GROUP_JOIN, "flag": "slreq:1:1:1:2:0",
+        "user_id": None, "comment": 123, "ts": "abc", "checked": "true", "extra": "bad",
+    })
+    check("ts 非数字归零", r.ts == 0, r.ts)
+    check("None 字段归一为空串", r.user_id == "", repr(r.user_id))
+    check("数字 comment 转字符串", r.comment == "123", repr(r.comment))
+    check("checked 字符串归一 bool", r.checked is True)
+    check("extra 非 dict 归一为 {}", r.extra == {}, repr(r.extra))
+
+
+def test_normalize_event_tolerates_bad_time():
+    """事件 time 字段非数字（协议端异常）不崩，用当前时间兜底。"""
+    req = normalize_event({
+        "post_type": "request", "request_type": "group", "sub_type": "add",
+        "group_id": 500, "user_id": 123, "time": "abc",
+    }, "napcat", "999")[0]
+    check("坏 time 字段不崩", req.ts > 0, req.ts)

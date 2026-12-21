@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
 import time
@@ -836,10 +837,17 @@ class WakeScheduler:
         )
 
         # 覆盖 session（__post_init__ 会按 sender 生成错误 session）
+        # v3.5.x 用 peer_id，旧版用 session_id（按签名双向兼容，避免弃用告警）
+        try:
+            _sparams = set(inspect.signature(Session).parameters)
+        except Exception:
+            _sparams = {"session_id"}
+        _skw = ({"peer_id": session_id} if "peer_id" in _sparams
+                else {"session_id": session_id})
         event.session = Session(
             adapter_name=adapter_name,
             session_type=session_type,
-            session_id=session_id,
+            **_skw,
         )
 
         # trigger

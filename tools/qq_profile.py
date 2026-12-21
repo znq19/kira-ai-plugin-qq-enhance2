@@ -228,6 +228,9 @@ class QQProfileTool(BaseTool):
         Returns:
             操作结果文本。
         """
+        _fmt = _load_qq_core("fmt")
+        if _fmt is not None and hasattr(_fmt, "safe_bool"):
+            look_avatar = _fmt.safe_bool(look_avatar, True)
         if not self.adapter or not getattr(self.adapter, "bot", None):
             return (
                 "错误：当前账号的适配器不可用（未绑定或尚未连接）。\n"
