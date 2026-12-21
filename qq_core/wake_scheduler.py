@@ -109,7 +109,7 @@ class WakeScheduler:
         # 群名缓存：group_id → group_name
         # 唤醒事件是自己构造的 KiraMessageEvent，不是协议端下发的 notice，
         # 框架不会帮我们查群名 —— 不补的话 LLM 每轮看到的是
-        # `[group_name: None group_id: 188395693 ...]`，与真实消息不一致。
+        # `[group_name: None group_id: 990001888 ...]`，与真实消息不一致。
         self._group_names: dict[str, str] = {}
 
     def remember_group_name(self, group_id: str, group_name: str):
@@ -752,7 +752,7 @@ class WakeScheduler:
         **消息形态对齐框架 notice / QQ增强1**：
         框架的 `_format_user_message` 对 `is_notice=True` 的消息走另一个分支：
 
-            [time] Notice [group_id: 188395693, user_id: 1001] | [System ...]
+            [time] Notice [group_id: 990001888, user_id: 1001] | [System ...]
 
         而普通消息走：
 

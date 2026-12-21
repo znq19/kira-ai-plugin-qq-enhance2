@@ -46,8 +46,8 @@ def test_parse_snowluma_payload_ignores_favorite_info():
                 "total_count": 1137,
                 "new_count": 0,
                 "userInfos": [
-                    {"uid": "u_a", "uin": 769690776, "nick": "周武", "count": 10, "latestTime": 1797045518},
-                    {"uid": "u_b", "uin": 3026838203, "nick": "星辉石", "count": 20, "latestTime": 1796951562},
+                    {"uid": "u_a", "uin": 990000001, "nick": "周武", "count": 10, "latestTime": 1797045518},
+                    {"uid": "u_b", "uin": 990000010, "nick": "星辉石", "count": 20, "latestTime": 1796951562},
                     {"uid": "u_bad", "uin": 0, "nick": "无效", "count": 5, "latestTime": 1797045500},
                 ],
             },
@@ -56,11 +56,11 @@ def test_parse_snowluma_payload_ignores_favorite_info():
     res = extract_profile_like_users(resp, action_name="get_profile_like")
     assert res.status == PARSE_OK
     uins = {u.uin: u for u in res.users}
-    assert set(uins.keys()) == {"769690776", "3026838203"}
+    assert set(uins.keys()) == {"990000001", "990000010"}
     assert "111111" not in uins
-    assert uins["769690776"].nick == "周武"
-    assert uins["769690776"].count == 10
-    assert uins["769690776"].latest_time == 1797045518
+    assert uins["990000001"].nick == "周武"
+    assert uins["990000001"].count == 10
+    assert uins["990000001"].latest_time == 1797045518
 
 
 def test_parse_napcat_empty_vote_info_is_ok():
@@ -97,7 +97,7 @@ def test_parse_llonebot_switches_to_get_profile_like_me():
         "retcode": 0,
         "data": {
             "users": [
-                {"uin": 769690776, "nick": "周武", "count": 5, "latestTime": 1797045600}
+                {"uin": 990000001, "nick": "周武", "count": 5, "latestTime": 1797045600}
             ],
             "nextStart": -1,
         },
@@ -105,7 +105,7 @@ def test_parse_llonebot_switches_to_get_profile_like_me():
     res2 = extract_profile_like_users(llbot_incoming, action_name="get_profile_like_me")
     assert res2.status == PARSE_OK
     assert len(res2.users) == 1
-    assert res2.users[0].uin == "769690776"
+    assert res2.users[0].uin == "990000001"
     assert res2.users[0].count == 5
 
 
@@ -397,7 +397,7 @@ def test_plugin_snowluma_poll_end_to_end_and_lifecycle():
         now_i = int(time.time())
         state = {
             "users": [
-                {"uin": 769690776, "nick": "周武", "count": 10, "latestTime": now_i - 300},
+                {"uin": 990000001, "nick": "周武", "count": 10, "latestTime": now_i - 300},
             ]
         }
 
@@ -407,7 +407,7 @@ def test_plugin_snowluma_poll_end_to_end_and_lifecycle():
                 return {"status": "ok", "retcode": 0, "data": {"voteInfo": {"userInfos": list(state["users"])}}}
             return {"status": "ok", "retcode": 0, "data": {}}
 
-        ada = _FakeAdapter("snow", "3436698519", responder)
+        ada = _FakeAdapter("snow", "990000012", responder)
         with tempfile.TemporaryDirectory(prefix="qqe2_like_poll_") as td:
             ctx = _FakeCtx({"snow": ada}, td)
             plugin = PluginCls(ctx, {
@@ -421,8 +421,8 @@ def test_plugin_snowluma_poll_end_to_end_and_lifecycle():
             assert plugin._profile_like_poll_task is not None
             assert not plugin._profile_like_poll_task.done()
 
-            # 记住周武最近活跃在群 188395693
-            plugin._remember_session("snow", "769690776", "snow:gm:188395693", spoke=True)
+            # 记住周武最近活跃在群 990001888
+            plugin._remember_session("snow", "990000001", "snow:gm:990001888", spoke=True)
 
             # 替换 wake_scheduler.on_profile_like 以精确断言传入事件
             captured: list[QQEvent] = []
@@ -439,21 +439,21 @@ def test_plugin_snowluma_poll_end_to_end_and_lifecycle():
 
             # 周武又点了 10 下 + 新用户星辉石点了 3 下
             state["users"] = [
-                {"uin": 769690776, "nick": "周武", "count": 20, "latestTime": int(time.time())},
-                {"uin": 3026838203, "nick": "星辉石", "count": 3, "latestTime": int(time.time()) + 1},
+                {"uin": 990000001, "nick": "周武", "count": 20, "latestTime": int(time.time())},
+                {"uin": 990000010, "nick": "星辉石", "count": 3, "latestTime": int(time.time()) + 1},
             ]
             await plugin._scan_profile_likes(force=True)
             assert len(captured) == 2
 
             by_actor = {ev.actor: ev for ev in captured}
             # 周武落到最近活跃群，次数=10，昵称自带
-            assert by_actor["769690776"].sid == "snow:gm:188395693"
-            assert by_actor["769690776"].actor_name == "周武"
-            assert by_actor["769690776"].extra["times"] == 10
+            assert by_actor["990000001"].sid == "snow:gm:990001888"
+            assert by_actor["990000001"].actor_name == "周武"
+            assert by_actor["990000001"].extra["times"] == 10
             # 星辉石无近期群聊 → 回退私聊，次数=3
-            assert by_actor["3026838203"].sid == "snow:dm:3026838203"
-            assert by_actor["3026838203"].actor_name == "星辉石"
-            assert by_actor["3026838203"].extra["times"] == 3
+            assert by_actor["990000010"].sid == "snow:dm:990000010"
+            assert by_actor["990000010"].actor_name == "星辉石"
+            assert by_actor["990000010"].extra["times"] == 3
 
             # 重复 initialize 不产生第二个轮询任务
             first_task = plugin._profile_like_poll_task
@@ -475,7 +475,7 @@ def test_plugin_llonebot_auto_switch_never_misreports_outgoing_likes():
 
     async def run():
         now_i = int(time.time())
-        incoming = [{"uin": 769690776, "nick": "周武", "count": 5, "latestTime": now_i - 100}]
+        incoming = [{"uin": 990000001, "nick": "周武", "count": 5, "latestTime": now_i - 100}]
 
         async def responder(action, params):
             if action == "get_profile_like":
@@ -489,7 +489,7 @@ def test_plugin_llonebot_auto_switch_never_misreports_outgoing_likes():
                 return {"status": "ok", "retcode": 0, "data": {"users": list(incoming)}}
             return {"status": "ok", "retcode": 0, "data": {}}
 
-        ada = _FakeAdapter("llbot", "3436698519", responder)
+        ada = _FakeAdapter("llbot", "990000012", responder)
         with tempfile.TemporaryDirectory(prefix="qqe2_llbot_poll_") as td:
             ctx = _FakeCtx({"llbot": ada}, td)
             plugin = PluginCls(ctx, {"profile_like_poll_seconds": 15, "request_poll_seconds": 0})
@@ -516,7 +516,7 @@ def test_plugin_llonebot_auto_switch_never_misreports_outgoing_likes():
                 "get_profile_like_me",
             ]
             assert len(captured) == 1
-            assert captured[0].actor == "769690776"
+            assert captured[0].actor == "990000001"
             assert captured[0].extra["times"] == 3
 
             await plugin.terminate()
@@ -530,8 +530,8 @@ def test_plugin_napcat_native_push_stops_polling_and_dedups():
 
     async def run():
         now_i = int(time.time())
-        nap_users = [{"uin": 769690776, "nick": "周武", "count": 10, "latestTime": now_i - 60}]
-        sl_users = [{"uin": 3026838203, "nick": "星辉石", "count": 5, "latestTime": now_i - 60}]
+        nap_users = [{"uin": 990000001, "nick": "周武", "count": 10, "latestTime": now_i - 60}]
+        sl_users = [{"uin": 990000010, "nick": "星辉石", "count": 5, "latestTime": now_i - 60}]
 
         async def nap_resp(action, params):
             return {"status": "ok", "retcode": 0, "data": {"voteInfo": {"userInfos": list(nap_users)}}}
@@ -563,7 +563,7 @@ def test_plugin_napcat_native_push_stops_polling_and_dedups():
                 etype=E_PROFILE_LIKE_SELF,
                 sid="napcat:dm:None",
                 ts=now_i + 5,
-                actor="769690776",
+                actor="990000001",
                 actor_name="周武",
                 extra={"times": 4},
             )
@@ -580,7 +580,7 @@ def test_plugin_napcat_native_push_stops_polling_and_dedups():
             assert len(ada_nap.bot.calls) == 1  # 不再调用 NapCat！
             assert len(ada_sl.bot.calls) == 2
             assert len(captured) == 2
-            assert captured[1].actor == "3026838203"
+            assert captured[1].actor == "990000010"
             assert captured[1].extra["times"] == 4
 
             await plugin.terminate()
@@ -636,7 +636,7 @@ def test_plugin_unsupported_stops_and_transient_error_recovers_silently():
                 "data": {
                     "voteInfo": {
                         "userInfos": [
-                            {"uin": 769690776, "nick": "周武", "count": 10, "latestTime": now_i - 500}
+                            {"uin": 990000001, "nick": "周武", "count": 10, "latestTime": now_i - 500}
                         ]
                     }
                 },
@@ -683,12 +683,12 @@ def test_plugin_poll_missing_nick_resolves_and_respects_dm_only():
 
     async def run():
         now_i = int(time.time())
-        users = [{"uin": 769690776, "nick": "", "count": 5, "latestTime": now_i - 60}]
+        users = [{"uin": 990000001, "nick": "", "count": 5, "latestTime": now_i - 60}]
 
         async def responder(action, params):
             return {"status": "ok", "retcode": 0, "data": {"voteInfo": {"userInfos": list(users)}}}
 
-        ada = _FakeAdapter("snow", "3436698519", responder)
+        ada = _FakeAdapter("snow", "990000012", responder)
         with tempfile.TemporaryDirectory(prefix="qqe2_nick_poll_") as td:
             ctx = _FakeCtx({"snow": ada}, td)
             plugin = PluginCls(ctx, {
@@ -697,7 +697,7 @@ def test_plugin_poll_missing_nick_resolves_and_respects_dm_only():
                 "request_poll_seconds": 0,
             })
             await plugin.initialize()
-            plugin._remember_session("snow", "769690776", "snow:gm:188395693", spoke=True)
+            plugin._remember_session("snow", "990000001", "snow:gm:990001888", spoke=True)
 
             resolved_calls = []
 
@@ -719,10 +719,10 @@ def test_plugin_poll_missing_nick_resolves_and_respects_dm_only():
             await plugin._scan_profile_likes(force=True)
 
             assert len(captured) == 1
-            assert captured[0].sid == "snow:dm:769690776"  # dm_only 生效
+            assert captured[0].sid == "snow:dm:990000001"  # dm_only 生效
             assert captured[0].actor_name == "补全昵称周武"
             assert captured[0].extra["times"] == 3
-            assert resolved_calls == [("snow", "", "769690776")]
+            assert resolved_calls == [("snow", "", "990000001")]
 
             await plugin.terminate()
 
@@ -735,12 +735,12 @@ def test_plugin_hot_disable_reenable_and_ws_hot_recovery():
 
     async def run():
         now_i = int(time.time())
-        users = [{"uin": 769690776, "nick": "周武", "count": 10, "latestTime": now_i - 60}]
+        users = [{"uin": 990000001, "nick": "周武", "count": 10, "latestTime": now_i - 60}]
 
         async def responder(action, params):
             return {"status": "ok", "retcode": 0, "data": {"voteInfo": {"userInfos": list(users)}}}
 
-        ada = _FakeAdapter("snow", "3436698519", responder)
+        ada = _FakeAdapter("snow", "990000012", responder)
         # 模拟真实 NapCatWebSocketClient 的 websocket / login_success_event / shutdown_event
         ada.bot.websocket = object()
         ada.bot.login_success_event = asyncio.Event()
@@ -799,7 +799,7 @@ def test_plugin_hot_disable_reenable_and_ws_hot_recovery():
             assert "snow" not in plugin.profile_like_poller._states
 
             # 6. 热重新启用适配器（新实例）→ 晚绑定唤醒、静默重建基线、随后感知新赞
-            ada2 = _FakeAdapter("snow", "3436698519", responder)
+            ada2 = _FakeAdapter("snow", "990000012", responder)
             ctx._adapters["snow"] = ada2
             plugin._notify_profile_like_adapter_activity("snow")
             assert plugin._profile_like_wake_event.is_set() is True

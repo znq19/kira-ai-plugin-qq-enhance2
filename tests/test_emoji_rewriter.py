@@ -138,14 +138,14 @@ def test_notice_line_never_annotated():
     sid = "test:notice"
     original = "这儿的规矩，就是个旁人管0_o"
     rw.archive(sid=sid, message_id="900001", message_text=original,
-               emoji_ids=["66"], count=1, operator="769690776",
+               emoji_ids=["66"], count=1, operator="990000001",
                operator_name="周武", ts=int(time.time()))
 
-    notice_line = ("[Nov 13 2026 01:31 Fri] Notice [group_id: 188395693, user_id: 769690776] | "
-                   "[System 用户769690776(周武)给用户3967118487(C7)的消息贴了爱心 (ID: 66)"
+    notice_line = ("[Nov 13 2026 01:31 Fri] Notice [group_id: 990001888, user_id: 990000001] | "
+                   "[System 用户990000001(周武)给用户990000013(C7)的消息贴了爱心 (ID: 66)"
                    "（\"这儿的规矩，就是个旁人管0_o...\"）]")
     message_line = ("[Nov 13 2026 01:28 Fri] [message_id: 900001] [group_name: 绿岛酒吧 "
-                    "group_id: 188395693 user_nickname: C7, user_id: 3967118487] | " + original)
+                    "group_id: 990001888 user_nickname: C7, user_id: 990000013] | " + original)
 
     assert is_notice_line(notice_line) is True
     assert is_notice_line(message_line) is False

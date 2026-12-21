@@ -30,7 +30,7 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-URL = "https://q1.qlogo.cn/g?b=qq&nk=2386319623&s=640"
+URL = "https://q1.qlogo.cn/g?b=qq&nk=990000004&s=640"
 
 
 def test_err_text_handles_empty_message():
@@ -103,7 +103,7 @@ def test_placeholders_are_hidden():
     from tests.test_regressions16 import _Bot, _Ev, _tool
 
     data = {
-        "user_id": 2386319623, "nickname": "拾雨", "sex": "female", "age": 18,
+        "user_id": 990000004, "nickname": "拾雨", "sex": "female", "age": 18,
         "qid": "-", "email": "N/A", "phone_num": "-", "college": "无",
         "long_nick": "-", "country": "中国", "province": "-", "city": "-",
         "remark": "-",
@@ -114,7 +114,7 @@ def test_placeholders_are_hidden():
         return "头像描述"
 
     tool._describe_avatar = fake
-    out = asyncio.run(tool.execute(_Ev(), user_id="2386319623", look_avatar=True))
+    out = asyncio.run(tool.execute(_Ev(), user_id="990000004", look_avatar=True))
     for needle in ("QID：", "邮箱：", "电话：", "学校：", "备注："):
         check(f"占位值不显示：{needle}", needle not in out, out)
     check("正常字段仍显示", "昵称：拾雨" in out and "年龄：18" in out, out)

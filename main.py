@@ -970,7 +970,7 @@ class QQEnhance2Plugin(BasePlugin):
         )
 
         # 记住群名：唤醒事件是我们自己构造的 KiraMessageEvent，框架不会帮查群名，
-        # 不缓存的话 LLM 每轮看到 `[group_name: None group_id: 188395693 ...]`。
+        # 不缓存的话 LLM 每轮看到 `[group_name: None group_id: 990001888 ...]`。
         if self.wake_scheduler and group_id:
             grp = getattr(event.message, "group", None)
             if grp is not None:
@@ -993,7 +993,7 @@ class QQEnhance2Plugin(BasePlugin):
             return
 
         # 补昵称：框架的 notice 事件只填了 sender.nickname（= actor），
-        # **target 的昵称根本没查**（所以会出现"用户769690776(周武) 戳了戳 用户1593462500"）。
+        # **target 的昵称根本没查**（所以会出现"用户990000001(周武) 戳了戳 用户990000008"）。
         # 这里两层补全：① 先吃框架已查到的 actor 昵称（零成本）
         #              ② 缺的（尤其 target）走 NameResolver（带缓存）
         try:

@@ -3,7 +3,7 @@
 为什么需要：
 框架的 notice 事件只填了 `sender.nickname`（= actor 的昵称，来自
 `get_stranger_info`），**target 的昵称根本没查**。所以环境摘要里会出现
-"用户769690776(周武) 戳了戳 用户1593462500"——后一个只有 QQ 号。
+"用户990000001(周武) 戳了戳 用户990000008"——后一个只有 QQ 号。
 
 设计：
 - 缓存 (adapter_name, group_id, qq) → name，TTL 默认 10 秒（可配，0=不缓存），LRU 1024

@@ -55,8 +55,8 @@ def run(coro):
     return loop.run_until_complete(coro)
 
 
-SID = "napcat:gm:188395693"
-SELF_ID = "3003003"
+SID = "napcat:gm:990001888"
+SELF_ID = "990000002"
 
 
 def make_adapter(roles=None, nicknames=None):
@@ -75,17 +75,17 @@ print("\n=== 场景 1：群聊连续事件 → 环境摘要 ===")
 now = int(time.time())
 raw_events = [
     {"notice_type": "notify", "sub_type": "poke", "user_id": 1001, "target_id": 2002,
-     "group_id": 188395693, "time": now - 600},
+     "group_id": 990001888, "time": now - 600},
     {"notice_type": "notify", "sub_type": "poke", "user_id": 1001, "target_id": 2002,
-     "group_id": 188395693, "time": now - 580},
+     "group_id": 990001888, "time": now - 580},
     {"notice_type": "notify", "sub_type": "poke", "user_id": 1003, "target_id": 2002,
-     "group_id": 188395693, "time": now - 480},
+     "group_id": 990001888, "time": now - 480},
     {"notice_type": "group_ban", "sub_type": "ban", "user_id": 1005, "operator_id": 8888,
-     "duration": 600, "group_id": 188395693, "time": now - 300},
+     "duration": 600, "group_id": 990001888, "time": now - 300},
     {"notice_type": "group_ban", "sub_type": "lift_ban", "user_id": 1005, "operator_id": 8888,
-     "duration": 0, "group_id": 188395693, "time": now - 180},
+     "duration": 0, "group_id": 990001888, "time": now - 180},
     {"notice_type": "group_decrease", "sub_type": "leave", "user_id": 1007,
-     "group_id": 188395693, "time": now - 60},
+     "group_id": 990001888, "time": now - 60},
 ]
 
 events = []

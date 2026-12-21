@@ -35,8 +35,8 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-BOT = "583893217"
-USER = "769690776"
+BOT = "990000007"
+USER = "990000001"
 GROUP = "999888777"
 
 

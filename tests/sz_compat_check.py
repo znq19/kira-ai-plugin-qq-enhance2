@@ -123,8 +123,8 @@ print("\n=== 5. 他人事件不入 S/Z（chain 空 → 框架丢弃）===")
 
 async def test_others_events_empty():
     from tests.real_adapter import make_real_adapter, make_poke, push_notice
-    a, q, _ = make_real_adapter(self_id="3003003")
-    evs = await push_notice(a, q, make_poke(1001, 1003, 188395693, "3003003"))
+    a, q, _ = make_real_adapter(self_id="990000002")
+    evs = await push_notice(a, q, make_poke(1001, 1003, 990001888, "990000002"))
     check("他人 poke 事件产生", len(evs) == 1)
     if evs:
         e = evs[0]
@@ -155,7 +155,7 @@ async def test_wake_event():
         if hasattr(registry, n):
             getattr(registry, n).clear()
 
-    a, q, _ = make_real_adapter(self_id="3003003")
+    a, q, _ = make_real_adapter(self_id="990000002")
     published = []
 
     ctx = object.__new__(PluginContext)
@@ -181,8 +181,8 @@ async def test_wake_event():
     inst.wake_scheduler.wake_emoji_merge_seconds = 0
 
     # 记录自己的消息 → 触发"自己被贴表情"
-    await inst.locator.record_incoming("888999", "3003003", "我", "我的消息", is_self=True)
-    for e in await push_notice(a, q, make_emoji_like(1005, 888999, 188395693, "3003003")):
+    await inst.locator.record_incoming("888999", "990000002", "我", "我的消息", is_self=True)
+    for e in await push_notice(a, q, make_emoji_like(1005, 888999, 990001888, "990000002")):
         await inst.on_im_message(e)
 
     check("唤醒事件已发布", len(published) == 1, str(len(published)))
@@ -199,7 +199,7 @@ async def test_wake_event():
         # 用 Z 的规则判定
         check("Z 会把它当系统事件（不污染统计）",
               z_is_system_event(w.message.sender.user_id, w.is_notice))
-        check("唤醒事件 session 正确", w.session.sid == "napcat:gm:188395693",
+        check("唤醒事件 session 正确", w.session.sid == "napcat:gm:990001888",
               w.session.sid)
 
     await inst.terminate()

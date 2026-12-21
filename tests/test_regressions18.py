@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT))
 from tools.qq_profile import QQProfileTool  # noqa: E402
 from tools.qq_group_profile import QQGroupProfileTool  # noqa: E402
 
-SELF = "583893217"
-USER = "769690776"
+SELF = "990000007"
+USER = "990000001"
 
 
 class _Bot:
@@ -62,7 +62,7 @@ class _GroupEv:
 
     class session:
         session_type = "gm"
-        session_id = "115985242"
+        session_id = "990000009"
 
 
 def _profile_tool(data):
@@ -134,7 +134,7 @@ def test_missing_fields_are_skipped():
 
 def test_group_member_extra_fields():
     data = {
-        "group_id": 115985242, "user_id": USER, "nickname": "周武", "card": "小周",
+        "group_id": 990000009, "user_id": USER, "nickname": "周武", "card": "小周",
         "sex": "male", "age": 24, "join_time": 1439251200,
         "last_sent_time": 1764000000, "level": 12, "role": "admin", "title": "管理",
     }
@@ -177,7 +177,7 @@ def _group_tool(info_data, ex_data=None, detail=True):
 
 
 GROUP_INFO = {
-    "group_id": 115985242, "group_name": "测试群", "group_remark": "内部群",
+    "group_id": 990000009, "group_name": "测试群", "group_remark": "内部群",
     "member_count": 42, "max_member_count": 200,
     "group_all_shut": -1, "group_create_time": 1557619200,
     "group_level": 12, "group_memo": "这是一个用来测试的群",
@@ -189,7 +189,7 @@ def test_group_info_detail_on():
     out = asyncio.run(tool.execute(_GroupEv(), look_group_avatar=True))
     for needle in ("群名：测试群", "人数：42/200", "建群时间：2019-05-12",
                    "群等级：12", "全员禁言：开启", "群简介：这是一个用来测试的群",
-                   "群头像：https://p.qlogo.cn/gh/115985242/115985242/640"):
+                   "群头像：https://p.qlogo.cn/gh/990000009/990000009/640"):
         assert needle in out, (needle, out)
 
 
@@ -204,7 +204,7 @@ def test_group_info_detail_off():
 
 def test_group_info_ex_merge():
     """基础接口没给的字段，从 get_group_info_ex 补。"""
-    base = {"group_id": 115985242, "group_name": "测试群", "member_count": 42}
+    base = {"group_id": 990000009, "group_name": "测试群", "member_count": 42}
     ex = {"groupCreateTime": 1557619200, "groupLevel": 9, "groupMemo": "扩展简介"}
     tool = _group_tool(base, ex)
     out = asyncio.run(tool.execute(_GroupEv(), look_group_avatar=True))

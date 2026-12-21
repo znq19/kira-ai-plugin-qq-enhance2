@@ -7,7 +7,7 @@
 
 用法：
     from tests.real_adapter import make_real_adapter
-    adapter, queue, calls = make_real_adapter(self_id="3003003")
+    adapter, queue, calls = make_real_adapter(self_id="990000002")
     # adapter 是真实 QQAdapter，adapter.im 是真实 QQIMCapability
     # calls 记录所有 send_action 调用，便于断言
 """
@@ -98,7 +98,7 @@ class _StubIM:
 
 def make_real_adapter(
     *,
-    self_id: str = "3003003",
+    self_id: str = "990000002",
     adapter_name: str = "napcat",
     group_name: str = "绿岛酒吧",
     nicknames: dict | None = None,

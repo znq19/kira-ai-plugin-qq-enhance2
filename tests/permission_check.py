@@ -32,7 +32,7 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-SELF_ID = "3003003"
+SELF_ID = "990000002"
 
 
 def build_with_permission(mode: str, group_allow=None, group_deny=None,

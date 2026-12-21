@@ -1,6 +1,6 @@
 """昵称补全验证：所有事件类型的 actor / target 昵称是否完整。
 
-用户反馈：日志里 "用户769690776(周武) 戳了戳 用户1593462500" —— target 没有昵称。
+用户反馈：日志里 "用户990000001(周武) 戳了戳 用户990000008" —— target 没有昵称。
 根因：框架的 notice 只填 sender.nickname（=actor），target 根本没查。
 
 本测试覆盖全部事件类型。
@@ -34,14 +34,14 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-SELF_ID = "3003003"
-GID = 188395693
+SELF_ID = "990000002"
+GID = 990001888
 SID = f"napcat:gm:{GID}"
 NOW = int(time.time())
 
 NICKS = {
-    "769690776": "周武",
-    "1593462500": "指尖落黑白",
+    "990000001": "周武",
+    "990000008": "指尖落黑白",
     "1001": "张三",
     "1003": "Shana",
     "1005": "紫小贱-ai版",
@@ -119,7 +119,7 @@ async def main():
     inst = await build_plugin(adapter)
 
     cases = [
-        ("poke", make_raw("notify", "poke", user_id=769690776, target_id=1593462500,
+        ("poke", make_raw("notify", "poke", user_id=990000001, target_id=990000008,
                           raw_info=[{"type": "qq"}, {"type": "img"}, {"txt": "戳了戳"},
                                     {"type": "qq"}, {"txt": ""}])),
         ("group_ban", make_raw("group_ban", "ban", user_id=1005, operator_id=8888,

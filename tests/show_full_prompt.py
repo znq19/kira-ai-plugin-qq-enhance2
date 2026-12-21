@@ -21,9 +21,9 @@ sys.path.insert(0, str(ROOT))
 
 from tests.real_adapter import make_real_adapter, make_poke, push_notice  # noqa
 
-SELF_ID = "3991867505"
-GID = 188395693
-NICKS = {"769690776": "周武", "1593462500": "指尖落黑白", "8888": "管理员C7"}
+SELF_ID = "990000006"
+GID = 990001888
+NICKS = {"990000001": "周武", "990000008": "指尖落黑白", "8888": "管理员C7"}
 
 
 def fmt_msg(msg) -> str:
@@ -100,14 +100,14 @@ async def main():
         message=KiraIMMessage(
             timestamp=now - 120, message_id="900001", self_id=SELF_ID,
             group=Group(group_id=GID, group_name="绿岛酒吧"),
-            sender=User(user_id="769690776", nickname="周武"),
+            sender=User(user_id="990000001", nickname="周武"),
             chain=MessageChain([Text("画上去的还能换色号（")]), is_notice=False,
         ),
         timestamp=now - 120,
     ))
-    for e in await push_notice(adapter, q, make_poke(int(SELF_ID), 769690776, GID, SELF_ID)):
+    for e in await push_notice(adapter, q, make_poke(int(SELF_ID), 990000001, GID, SELF_ID)):
         await inst.on_im_message(e)
-    for e in await push_notice(adapter, q, make_poke(769690776, int(SELF_ID), GID, SELF_ID)):
+    for e in await push_notice(adapter, q, make_poke(990000001, int(SELF_ID), GID, SELF_ID)):
         await inst.on_im_message(e)
     # 其他用户 → 其他用户：这条**应该**出现在群动态里（第 15 轮规则）
     for e in await push_notice(adapter, q, make_poke(1001, 1002, GID, SELF_ID)):
@@ -115,7 +115,7 @@ async def main():
     await adapter.im._on_notice_message({
         "post_type": "notice", "notice_type": "group_recall",
         "time": now, "self_id": int(SELF_ID),
-        "user_id": 769690776, "operator_id": 8888,
+        "user_id": 990000001, "operator_id": 8888,
         "message_id": 900001, "group_id": GID,
     })
     while not q.empty():
@@ -124,13 +124,13 @@ async def main():
     history_msg = KiraIMMessage(
         timestamp=now - 120, message_id="900001", self_id=SELF_ID,
         group=Group(group_id=GID, group_name="绿岛酒吧"),
-        sender=User(user_id="769690776", nickname="周武"),
+        sender=User(user_id="990000001", nickname="周武"),
         chain=MessageChain([Text("画上去的还能换色号（")]), is_notice=False,
     )
     new_msg = KiraIMMessage(
         timestamp=now, message_id="900002", self_id=SELF_ID,
         group=Group(group_id=GID, group_name="绿岛酒吧"),
-        sender=User(user_id="1593462500", nickname="指尖落黑白"),
+        sender=User(user_id="990000008", nickname="指尖落黑白"),
         chain=MessageChain([Text("哈哈哈哈哈")]), is_notice=False,
     )
 

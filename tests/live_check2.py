@@ -29,8 +29,8 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-SELF_ID = "3003003"
-GROUP_ID = "188395693"
+SELF_ID = "990000002"
+GROUP_ID = "990001888"
 
 
 def clean_plugin_data():
