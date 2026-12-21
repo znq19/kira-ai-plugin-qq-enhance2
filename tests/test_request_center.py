@@ -477,3 +477,28 @@ def test_fill_from_ignored_notifies_legacy_snowluma():
     check("昵称补全", rows[0].user_name == "没礼帽", rows[0].user_name)
     check("验证消息补全", rows[0].comment == "让我进群", rows[0].comment)
     check("异形 rows 不崩", fill_from_ignored_notifies(rows, {"x": 1}) == 0)
+
+def test_ingest_merges_upgraded_snowluma_flag_by_seq():
+    """SnowLuma 升级后同一请求 flag eventType 2→1：按 seq 合并为一条，不重复通知。"""
+    center = RequestCenter(tempfile.mkdtemp(prefix="qqe2_req_"))
+    old = QQRequest(
+        adapter="snowluma", kind=KIND_GROUP_JOIN,
+        flag="slreq:1:1797832968533576:990001888:2:0",
+        user_id="", user_name="", group_id="990001888", group_name="绿岛酒吧",
+        ts=int(time.time()), source="poll",
+    )
+    fresh = center.ingest([old])
+    assert len(fresh) == 1
+
+    new = QQRequest(
+        adapter="snowluma", kind=KIND_GROUP_JOIN,
+        flag="slreq:1:1797832968533576:990001888:1:0",
+        user_id="990000003", user_name="没礼帽", group_id="990001888",
+        group_name="绿岛酒吧", ts=int(time.time()), source="poll",
+    )
+    fresh2 = center.ingest([new])
+    assert fresh2 == [], fresh2                    # 不重复通知
+    pend = center.pending("snowluma")
+    assert len(pend) == 1, [r.flag for r in pend]   # 不并列两条
+    assert pend[0].flag.endswith(":1:0")
+    assert pend[0].user_id == "990000003"           # 新条带的申请人保留

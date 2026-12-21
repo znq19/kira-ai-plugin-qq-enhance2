@@ -216,6 +216,15 @@
 ## 更新日志
 
 <details>
+<summary><b>v1.3.8</b>（2026-12-22）— SnowLuma 升级后同一请求 flag 换代（eventType 2→1）按 seq 合并，不重复通知</summary>
+
+### 🐞 修复
+- SnowLuma 升级（1.14.x → 2.4.x）后同一请求的 flag 的 eventType 段会变（`…:2:0` → `…:1:0`，seq 不变）；
+  `RequestCenter.ingest` 原先以 flag 为键 → 旧的 pending 条目与新条目并存。
+  现在按 `(adapter, kind, seq)` 认作同一条：旧条目迁到新 flag（补全缺的字段）、不重复通知。
+- 新增单测 `test_ingest_merges_upgraded_snowluma_flag_by_seq`。
+
+<details>
 <summary><b>v1.3.7</b>（2026-12-21）— 旧版 SnowLuma（1.14.x）列表行缺申请人 QQ 时用 get_group_ignored_notifies 补全</summary>
 
 ### 🐞 修复

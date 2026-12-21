@@ -76,6 +76,14 @@ def _int_or_none(value: Any) -> int | None:
         return None
 
 
+def parse_snowluma_seq(flag: str) -> str:
+    """取 SnowLuma flag（slreq:1:seq:gid:eventType:filtered）里的 request seq。"""
+    parts = _s(flag).split(":")
+    if len(parts) != 6 or parts[0] != "slreq" or parts[1] != "1":
+        return ""
+    return parts[2] if parts[2].isdigit() else ""
+
+
 def parse_snowluma_flag(flag: str) -> int | None:
     """解析 SnowLuma 规范 flag（slreq:1:seq:gid:eventType:filtered），返回 eventType。
 
@@ -571,6 +579,28 @@ class RequestCenter:
             if not req.adapter or not req.kind:
                 continue
             key = req.key
+            # SnowLuma 升级前后同一请求的 flag 会变（eventType 段 2 → 1），但 seq 不变：
+            # 按 (adapter, kind, seq) 认作同一条，把旧条目迁过来而不是并列两条 / 重复通知。
+            seq = parse_snowluma_seq(req.flag)
+            migrated = False
+            if seq:
+                for k, old in list(self._pending.items()):
+                    if (k == key or old.adapter != req.adapter
+                            or old.kind != req.kind
+                            or parse_snowluma_seq(old.flag) != seq):
+                        continue
+                    for name in ("user_id", "user_name", "inviter_id", "inviter_name",
+                                 "group_id", "group_name", "comment"):
+                        if not getattr(req, name) and getattr(old, name):
+                            setattr(req, name, getattr(old, name))
+                    self._pending.pop(k, None)
+                    self._seen.pop(k, None)
+                    migrated = True
+                    break
+            if migrated:
+                self._pending[key] = req
+                self._seen[key] = now
+                continue
             if key in self._pending:
                 # 已有更新（例如轮询补全了昵称/群名），就地合并但不重复通知
                 old = self._pending[key]
