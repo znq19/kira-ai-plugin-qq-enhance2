@@ -216,6 +216,33 @@
 ## 更新日志
 
 <details>
+<summary><b>v1.3.6</b>（2026-12-21）— SnowLuma 新旧版 eventType=2 兼容（真加群申请不再被当成邀请）</summary>
+
+### 🐞 修复
+- **SnowLuma ≤2.4.0 的真加群申请被误判为「群邀请」**：旧版 SnowLuma 把 0x10C0 字段 2（wire 操作类型）
+  当成通知类型二次映射，flag 变成 `slreq:1:<seq>:<gid>:2:0`（加群=2、自邀=10、邀请他人=22）；
+  ≥2.4.1 才反过来（加群=1、自邀=2+`target_uin=bot`、邀请他人=22）。
+  `_from_snowluma_item` / `classify_group_event` 之前一律把 eventType=2 当"邀请 bot 自己"，
+  轮询到的加群申请会被归成 `group_invite`（只开 `request_group_join` 时还会被过滤掉）。
+  现在按 `target_uin` / `invited_id` 与 `self_id` 比对 + 旧版无 target 字段的语义判定，
+  新旧两版 SnowLuma 都正确；`eventType=10` 明确按旧版自邀处理。
+- **旧缓存迁移**：启动时同时清掉 `group_invite` + flag eventType=2 的旧误判条目与对应 seen 记录，
+  下一轮轮询按新规则重新入库（会成为 `group_join`）。
+- **布尔参数归一**：`qq_core/fmt.py` 新增 `safe_bool`；`block` / `look_avatar` / `look_group_avatar` 传字符串 `"false"` 不再被 `bool()` 当成 True（避免删好友误拉黑、误触发视觉识别）。
+- **`qq_request` 审批失败换新 flag 重试**：群申请被申请人重新提交后旧 flag 失效，
+  审批失败时自动刷新一次收件箱，按 `(kind, user_id, group_id)` 找到最新 flag 重试一次。
+- **KiraAI v3.5.x 对齐**：`wake_scheduler` 合成 `Session` 优先 `peer_id`（旧版回退 `session_id`，消除弃用告警）；`qq_group_profile` 读 `peer_id` 优先。
+- **日志误报 `adapter=(未解析)`**：v3.5.x 的 `BaseAdapter` 只有 `.info.name`，
+  旧写法 `getattr(adapter, "name")` 恒空；改为优先取 `.info.name`。
+
+### ✅ 验证
+pytest 全量 **287 passed / 14 skipped**（新增 8 项）；真实 KiraAI v3.5.2 装载 + e2e 9 项通过。
+
+另加固：`RequestCenter.start` 对损坏/异形 `requests.json`（非对象、pending/seen 类型不对）只忽略不抛异常。
+
+</details>
+
+<details>
 <summary><b>v1.3.5</b>（2026-12-12）— 资料卡点赞增量轮询兼容（SnowLuma 1.14 / 2.x 自动感知，三家协议端安全防重）</summary>
 
 ### ✨ 新功能
@@ -329,6 +356,8 @@ pytest **253**；上游 dev（`5763a8f`）原生路径 + IM 投递去重、热�
 - **LLOneBot**：`requester_uin` 正常；邀请同样取 `actor` 兜底。
 - **SnowLuma 1.14 / 2.x**：统一数组 + `slreq:...` flag；没有加群申请事件，
   靠轮询；`set_friend_add_request` 不支持 remark。
+  flag 的 `eventType` 在 ≤2.4.0 与 ≥2.4.1 语义相反（旧：加群=2/自邀=10；新：加群=1/自邀=2+`target_uin=bot`），
+  v1.3.6 起两代都按 `target_uin`/`invited_id` 与 bot 自己比对来判定，不单凭 eventType。
 
 ### ✅ 验证
 pytest **242**（新增 5 个请求中心测试文件）；3.1.2 / 3.3.0 双版本

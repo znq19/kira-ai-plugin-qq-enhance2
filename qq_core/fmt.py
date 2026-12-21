@@ -146,6 +146,27 @@ def safe_float(val, default: float) -> float:
         return default
 
 
+def safe_bool(val, default: bool = False) -> bool:
+    """安全转 bool（模型可能把布尔参数写成 "true"/"false" 字符串）。
+
+    Args:
+        val: 原始值（bool / int / "true" / "false" / None …）。
+        default: 无法识别时的回退值。
+
+    Returns:
+        布尔值。
+    """
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    text = str(val if val is not None else "").strip().lower()
+    if text in ("true", "1", "yes", "y", "on"):
+        return True
+    if text in ("false", "0", "no", "n", "off"):
+        return False
+    return default
+
 # 协议端（NapCat/LLOneBot 的 uriToLocalFile）支持的 file 前缀
 _FILE_URI_PREFIXES = ("base64://", "data:", "http://", "https://", "file://")
 

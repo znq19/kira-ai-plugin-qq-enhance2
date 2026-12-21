@@ -60,6 +60,23 @@ def _ago(ts: int, *, now: float | None = None) -> str:
     return f"{delta // 86400} 天前"
 
 
+_fmt_mod = _load_core("fmt")
+if _fmt_mod is not None and hasattr(_fmt_mod, "safe_bool"):
+    _as_bool = _fmt_mod.safe_bool
+else:  # 极端情况：fmt 不可用时的最小兜底
+    def _as_bool(value: Any, default: bool = False) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return bool(value)
+        text = str(value if value is not None else "").strip().lower()
+        if text in ("true", "1", "yes", "y", "on"):
+            return True
+        if text in ("false", "0", "no", "n", "off"):
+            return False
+        return default
+
+
 class QQRequestTool(BaseTool):
     """QQ 申请与关系管理（单工具，多动作）。"""
 
@@ -167,6 +184,7 @@ class QQRequestTool(BaseTool):
         user_id = str(user_id or "").strip()
         group_id = str(group_id or "").strip()
         flag = str(flag or "").strip()
+        block = _as_bool(block)
 
         if not self.adapter:
             return "❌ QQ 适配器未就绪，请稍后再试。"
@@ -229,7 +247,7 @@ class QQRequestTool(BaseTool):
     def _format_item(self, idx: int, req: QQRequest) -> str:
         who = req.user_name or "昵称未知"
         uid = req.user_id or "QQ未知"
-        comment = (req.comment or "").replace("\n", " ").strip()
+        comment = str(req.comment or "").replace("\n", " ").strip()
         if len(comment) > 60:
             comment = comment[:57] + "…"
         tail = f"「{comment}」" if comment else "（无验证消息）"
@@ -271,6 +289,7 @@ class QQRequestTool(BaseTool):
             return "❌ 这条申请缺少协议端 flag，无法处理。"
 
         approve = action == "approve"
+        old_key = req.key
         if kind == KIND_FRIEND:
             params: dict[str, Any] = {"flag": req.flag, "approve": approve}
             protocol = await self.host.protocol_name(self.adapter_name)
@@ -278,14 +297,30 @@ class QQRequestTool(BaseTool):
                 params["remark"] = str(remark)
             await self._call("set_friend_add_request", params)
         else:
-            await self._call("set_group_add_request", {
+            params = {
                 "flag": req.flag,
                 "sub_type": "invite" if kind == KIND_GROUP_INVITE else "add",
                 "approve": approve,
                 "reason": str(reason or ""),
-            })
+            }
+            try:
+                await self._call("set_group_add_request", params)
+            except Exception:
+                # 旧 flag 可能已被"重新提交"顶掉：刷新一次收件箱，找同一申请人最新 flag 重试一次
+                newer = await self._refresh_flag_after_failure(kind, req, group_id)
+                if not newer or newer == req.flag:
+                    raise
+                logger.info(
+                    f"[QQ增强2] 群申请审批失败，改用最新 flag 重试：{req.flag} -> {newer}"
+                )
+                req.flag = newer
+                params["flag"] = newer
+                await self._call("set_group_add_request", params)
 
-        self.center.remove(req)
+        self.center.remove(old_key)
+        if req.key != old_key:
+            # 重试用的是刷新出来的新条目，也要移出待处理
+            self.center.remove(req.key)
         if approve:
             try:
                 self.host.remember_receipt(req, event)
@@ -310,6 +345,27 @@ class QQRequestTool(BaseTool):
                 f"（邀请人 {who}({req.user_id})）"
             )
         return f"✅ {verb}：{target}。"
+
+    async def _refresh_flag_after_failure(self, kind: str, req: Any,
+                                          group_id: str = "") -> str:
+        """审批失败后刷新请求缓存，按 (kind, user_id, group_id) 找最新 flag。"""
+        try:
+            scanner = getattr(self.host, "_scan_group_requests", None)
+            if callable(scanner):
+                await scanner(silent=True)
+        except Exception as e:
+            logger.debug(f"[QQ增强2] 刷新群申请失败: {e}")
+        uid = str(getattr(req, "user_id", "") or "")
+        gid = str(getattr(req, "group_id", "") or group_id or "")
+        if not uid:
+            return ""
+        try:
+            fresh = self.center.find(self.adapter_name, kind, user_id=uid, group_id=gid)
+        except Exception:
+            fresh = None
+        if fresh is not None and getattr(fresh, "flag", "") and fresh.flag != req.flag:
+            return str(fresh.flag)
+        return ""
 
     # ==================== 删好友 / 退群 ====================
 

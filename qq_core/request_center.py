@@ -77,7 +77,13 @@ def _int_or_none(value: Any) -> int | None:
 
 
 def parse_snowluma_flag(flag: str) -> int | None:
-    """解析 SnowLuma 规范 flag，返回 eventType（1=加群，2=邀请自己，22=邀请他人）。"""
+    """解析 SnowLuma 规范 flag（slreq:1:seq:gid:eventType:filtered），返回 eventType。
+
+    两代 SnowLuma 的 eventType 语义**相反**（2026-12-21 线上实证）：
+      · ≤2.4.0：加群申请=2、邀请 bot 自己=10、成员邀请他人=22
+      · ≥2.4.1：加群申请=1、邀请 bot 自己=2（需配合 target_uin=bot 判断）、成员邀请他人=22
+    判定见 classify_group_event / _from_snowluma_item，不要直接用 eventType 下结论。
+    """
     parts = _s(flag).split(":")
     if len(parts) != 6 or parts[0] != "slreq" or parts[1] != "1":
         return None
@@ -86,14 +92,14 @@ def parse_snowluma_flag(flag: str) -> int | None:
 def classify_group_event(data: dict, self_id: str = "") -> tuple[str, str, str]:
     """判定群请求，返回 `(kind, 可审批对象, 邀请人)`。
 
-    SnowLuma 把 eventType 2（邀请自己）和 22（群成员邀请他人、待管理员
-    审批）都映射成 `sub_type=invite`，但两者字段语义相反：
+    SnowLuma 把"邀请 bot 自己"和"群成员邀请他人、待管理员审批"都下发成
+    `sub_type=invite`，但两者字段语义相反：
 
-    - eventType 2：`user_id` 是邀请人，`invited_id` 是 bot 自己；
-    - eventType 22：`user_id` 是邀请人，`invited_id` 才是申请人。
+    - 邀请 bot 自己：`invited_id` 是 bot 自己（新 SnowLuma eventType=2；旧版 eventType=10 / 旧 flag）；
+    - 群成员邀请他人：`user_id` 是邀请人，`invited_id` 才是申请人（eventType=22，新旧一致）。
 
-    所以不能只看 `sub_type`。`invited_id` 缺失时用 flag 的 eventType 兜底；
-    旧版 SnowLuma 的 `invite:gid:uid` flag 只出现在"邀请自己"场景。
+    `eventType=2` 在两代 SnowLuma 上含义相反（旧=加群申请、新=邀请自己），
+    所以先看 `invited_id` 是否是别人：是别人 → 加群申请；否则才按 eventType 判。
     """
     sub_type = _s(data.get("sub_type")) or "add"
     uid = _id(data.get("user_id"))
@@ -102,12 +108,15 @@ def classify_group_event(data: dict, self_id: str = "") -> tuple[str, str, str]:
 
     invited = _id(data.get("invited_id"))
     event_type = parse_snowluma_flag(data.get("flag"))
+    if event_type == 10:
+        # 旧版 SnowLuma 的"被邀请/邀请 bot 自己"
+        return KIND_GROUP_INVITE, uid, uid
     if event_type == 22:
+        return KIND_GROUP_JOIN, invited, uid
+    if invited and self_id and invited != str(self_id):
         return KIND_GROUP_JOIN, invited, uid
     if event_type == 2:
         return KIND_GROUP_INVITE, uid, uid
-    if invited and self_id and invited != str(self_id):
-        return KIND_GROUP_JOIN, invited, uid
     return KIND_GROUP_INVITE, uid, uid
 
 
@@ -153,6 +162,21 @@ class QQRequest:
         payload = {k: v for k, v in (data or {}).items() if k in known}
         payload.setdefault("adapter", "")
         payload.setdefault("kind", KIND_FRIEND)
+        # 类型归一化：坏缓存（数字字符串 / None / 非 dict）不能把加载流程打崩
+        for key in ("adapter", "kind", "flag", "user_id", "user_name", "inviter_id",
+                    "inviter_name", "group_id", "group_name", "comment", "source"):
+            if key in payload:
+                val = payload.get(key)
+                payload[key] = "" if val is None else str(val)
+        if "ts" in payload:
+            try:
+                payload["ts"] = int(float(payload["ts"] or 0))
+            except (TypeError, ValueError):
+                payload["ts"] = 0
+        if "checked" in payload:
+            payload["checked"] = _truthy(payload["checked"])
+        if not isinstance(payload.get("extra"), dict):
+            payload["extra"] = {}
         return cls(**payload)
 
 
@@ -165,7 +189,13 @@ def normalize_event(
     """把 `post_type=request` 事件归一化为 QQRequest 列表（最多 1 条）。"""
     if not isinstance(data, dict) or data.get("post_type") != "request":
         return []
-    ts = int(now if now is not None else data.get("time") or time.time())
+    if now is not None:
+        ts = int(now)
+    else:
+        try:
+            ts = int(data.get("time") or time.time())
+        except (TypeError, ValueError):
+            ts = int(time.time())
     request_type = _s(data.get("request_type"))
     flag = _s(data.get("flag"))
     comment = _s(data.get("comment"))
@@ -209,9 +239,19 @@ def normalize_event(
 
 
 def _from_snowluma_item(item: dict, adapter: str, self_id: str, ts: int) -> QQRequest | None:
-    """SnowLuma 统一数组里的一条（1.14 与 2.x 字段一致）。"""
+    """SnowLuma 统一数组里的一条（1.14 / 2.x 字段一致）。
+
+    flag 的 eventType 语义在两代 SnowLuma 上相反（2026-12-21 线上实证 + 源码核对）：
+      · ≤2.4.0：0x10C0 字段 2（wire 操作类型）被当成通知类型再映射一次
+        → 加群申请=2、邀请 bot 自己=10、成员邀请他人=22
+      · ≥2.4.1：wire 值直接当 eventType
+        → 加群申请=1、邀请 bot 自己=2（target_uin=bot）、成员邀请他人=22
+    所以 eventType=2 不能一律当"邀请 bot 自己"：有 target_uin 时以它和 self_id 比对为准；
+    没有 target 字段（旧版列表）按旧语义视为加群申请。
+    """
     requester = _id(item.get("requester_uin"))
     invitor = _id(item.get("invitor_uin"))
+    target = _id(item.get("target_uin"))
     gid = _id(item.get("group_id"))
     flag = _s(item.get("flag")) or _s(item.get("request_id"))
     if not gid:
@@ -220,16 +260,29 @@ def _from_snowluma_item(item: dict, adapter: str, self_id: str, ts: int) -> QQRe
     event_type = parse_snowluma_flag(flag)
     requester_name = _s(item.get("requester_nick"))
     invitor_name = _s(item.get("invitor_nick"))
+    target_name = _s(item.get("target_nick"))
 
     if event_type == 22:
         # 群成员邀请他人、待管理员审批：requester 才是申请人
-        kind, uid, inviter = KIND_GROUP_JOIN, requester, invitor
-        name, iname = requester_name, invitor_name
-    elif event_type == 2:
-        # 邀请 bot 自己：requester = invitor = 邀请人
+        kind, uid, inviter = KIND_GROUP_JOIN, requester or target, invitor
+        name, iname = requester_name or target_name, invitor_name
+    elif event_type == 10:
+        # 旧 SnowLuma 的"被邀请/邀请 bot 自己"
         kind = KIND_GROUP_INVITE
         uid = inviter = invitor or requester
-        name, iname = invitor_name, invitor_name
+        name, iname = invitor_name or requester_name, invitor_name
+    elif event_type == 2 and target and self_id and target == str(self_id):
+        # 新 SnowLuma：eventType=2 且 target 是 bot → 邀请 bot 自己
+        kind = KIND_GROUP_INVITE
+        uid = inviter = invitor or requester
+        name, iname = invitor_name or requester_name, invitor_name
+    elif event_type in (1, 2):
+        # 新 SnowLuma 普通加群（1）/ 旧 SnowLuma 加群（2，旧列表没有 target 字段）
+        kind = KIND_GROUP_JOIN
+        uid = target or requester or invitor
+        inviter = invitor if (invitor and invitor != uid) else ""
+        name = target_name or requester_name or invitor_name
+        iname = invitor_name if inviter else ""
     else:
         # 旧 flag / 无法解码：邀请的"申请人"就是邀请人本人
         is_invite = bool(invitor) and requester == invitor
@@ -387,15 +440,20 @@ class RequestCenter:
         except Exception as e:
             logger.warning(f"[QQ增强2] 请求缓存读取失败（已忽略）: {e}")
             return
+        if not isinstance(raw, dict):
+            logger.warning("[QQ增强2] 请求缓存格式异常（非对象），已忽略")
+            return
         now = time.time()
-        for item in raw.get("pending") or []:
+        pending_raw = raw.get("pending")
+        for item in pending_raw if isinstance(pending_raw, list) else []:
             try:
                 req = QQRequest.from_dict(item)
             except Exception:
                 continue
             if now - req.ts <= self._ttl:
                 self._pending[req.key] = req
-        for key, ts in (raw.get("seen") or {}).items():
+        seen_raw = raw.get("seen")
+        for key, ts in (seen_raw.items() if isinstance(seen_raw, dict) else []):
             try:
                 ts_f = float(ts)
             except (TypeError, ValueError):
@@ -406,15 +464,18 @@ class RequestCenter:
         # 1.3.4 迁移：旧版把 SnowLuma eventType=22（群成员邀请他人、待管理员
         # 审批）误判成 group_invite，缓存里的 user_id 是邀请人。清掉这类条目，
         # 让下一轮轮询按 group_join 重新入库（申请人、邀请人都正确）。
+        # 1.3.6 迁移：旧版还把 SnowLuma ≤2.4.0 的 eventType=2（真·加群申请，
+        # 被二次映射的值）当成 group_invite。同样清掉，下一轮按新规则会入 group_join。
         removed = 0
         for key, req in list(self._pending.items()):
-            if req.kind == KIND_GROUP_INVITE and parse_snowluma_flag(req.flag) == 22:
+            if (req.kind == KIND_GROUP_INVITE
+                    and parse_snowluma_flag(req.flag) in (22, 2)):
                 self._pending.pop(key, None)
                 removed += 1
         for key in list(self._seen):
             parts = str(key).split("|")
             if (len(parts) >= 3 and parts[1] == KIND_GROUP_INVITE
-                    and parse_snowluma_flag(parts[2]) == 22):
+                    and parse_snowluma_flag(parts[2]) in (22, 2)):
                 self._seen.pop(key, None)
                 removed += 1
         if removed:
