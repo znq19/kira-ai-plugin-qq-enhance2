@@ -455,3 +455,25 @@ def test_normalize_event_tolerates_bad_time():
         "group_id": 500, "user_id": 123, "time": "abc",
     }, "napcat", "999")[0]
     check("坏 time 字段不崩", req.ts > 0, req.ts)
+
+
+def test_fill_from_ignored_notifies_legacy_snowluma():
+    """旧版 SnowLuma 列表行缺申请人 QQ → get_group_ignored_notifies 行可补全。"""
+    from qq_core.request_center import fill_from_ignored_notifies
+    rows = normalize_system_msg([{
+        "group_id": 188395693, "group_name": "绿岛酒吧", "request_id": 1797832968533576,
+        "requester_uin": 0, "requester_nick": "", "invitor_uin": 0, "invitor_nick": "",
+        "message": "", "checked": False,
+        "flag": "slreq:1:1797832968533576:188395693:2:0",
+    }], "snowluma", SELF)
+    check("列表行缺申请人", rows and rows[0].user_id == "", str(rows))
+    n = fill_from_ignored_notifies(rows, [{
+        "group_id": 188395693, "request_id": 1797832968533576,
+        "requester_uin": 2336377720, "requester_nick": "没礼帽", "message": "让我进群",
+        "flag": "slreq:1:1797832968533576:188395693:2:0",
+    }])
+    check("补全 1 条", n == 1, n)
+    check("申请人 QQ 补全", rows[0].user_id == "2336377720", rows[0].user_id)
+    check("昵称补全", rows[0].user_name == "没礼帽", rows[0].user_name)
+    check("验证消息补全", rows[0].comment == "让我进群", rows[0].comment)
+    check("异形 rows 不崩", fill_from_ignored_notifies(rows, {"x": 1}) == 0)

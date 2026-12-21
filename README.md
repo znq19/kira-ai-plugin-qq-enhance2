@@ -216,6 +216,18 @@
 ## 更新日志
 
 <details>
+<summary><b>v1.3.7</b>（2026-12-21）— 旧版 SnowLuma（1.14.x）列表行缺申请人 QQ 时用 get_group_ignored_notifies 补全</summary>
+
+### 🐞 修复
+- **旧版 SnowLuma（≤2.4.0，如 1.14.20）的加群申请在轮询里拿不到申请人 QQ**：该版本
+  `get_group_system_msg` 把 invitor 字段当 requester（直申时为 0）且不输出 `target_uin`。
+  现在 `_scan_group_requests` 发现 group_join 缺 `user_id` 时，会调用同版本的
+  `get_group_ignored_notifies`（其 `requester_uin` 直接是 targetUin），按 flag 匹配补全
+  申请人 QQ / 昵称 / 验证消息（`fill_from_ignored_notifies`）。失败静默，不影响轮询。
+- 新增单测 `test_fill_from_ignored_notifies_legacy_snowluma` + 集成测试
+  `test_legacy_snowluma_poll_fills_applicant_from_ignored_notifies`。
+
+<details>
 <summary><b>v1.3.6</b>（2026-12-21）— SnowLuma 新旧版 eventType=2 兼容（真加群申请不再被当成邀请）</summary>
 
 ### 🐞 修复

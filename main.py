@@ -54,6 +54,7 @@ from .qq_core.request_center import (
     KIND_GROUP_INVITE,
     KIND_GROUP_JOIN,
     RequestCenter,
+    fill_from_ignored_notifies,
     normalize_event,
     normalize_system_msg,
 )
@@ -1850,6 +1851,16 @@ class QQEnhance2Plugin(BasePlugin):
                 logger.debug(f"[QQ增强2] get_group_system_msg 失败（{name}）: {e}")
                 continue
             items = normalize_system_msg(resp, name, str(sid_self or ""))
+            if any(it.kind == KIND_GROUP_JOIN and not it.user_id for it in items):
+                # 旧版 SnowLuma（≤2.4.0）列表行缺申请人 QQ → 用被过滤收件箱接口尽量补上
+                try:
+                    ig_resp = await asyncio.wait_for(
+                        bot.send_action("get_group_ignored_notifies", {}), timeout=6.0,
+                    )
+                    if isinstance(ig_resp, dict):
+                        fill_from_ignored_notifies(items, ig_resp.get("data"))
+                except Exception:
+                    pass
             items = [
                 it for it in items
                 if it.checked or self.kind_enabled(it.kind)

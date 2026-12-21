@@ -407,6 +407,41 @@ def normalize_system_msg(
     return out
 
 
+def fill_from_ignored_notifies(requests: list["QQRequest"], rows: Any) -> int:
+    """用 `get_group_ignored_notifies` 的行补全加群申请的申请人 QQ（旧版 SnowLuma ≤2.4.0）。
+
+    旧版 SnowLuma（如 1.14.20）的 `get_group_system_msg` 对加群申请取了 invitor 字段当
+    requester（直申时为 0）且**不输出** target 字段 → 列表行没有申请人 QQ；
+    同版本的 `get_group_ignored_notifies` 把 targetUin 直接输出成 `requester_uin`
+    （仅覆盖「被过滤收件箱」），可用来补全。按 flag 匹配；返回补全条数。
+    """
+    if not isinstance(rows, list):
+        return 0
+    by_flag: dict[str, dict] = {}
+    for r in rows:
+        if isinstance(r, dict):
+            flag = _s(r.get("flag"))
+            if flag:
+                by_flag[flag] = r
+    filled = 0
+    for req in requests:
+        if req.kind != KIND_GROUP_JOIN or req.user_id:
+            continue
+        r = by_flag.get(req.flag)
+        if not r:
+            continue
+        uid = _id(r.get("requester_uin"))
+        if not uid:
+            continue
+        req.user_id = uid
+        if not req.user_name:
+            req.user_name = _s(r.get("requester_nick"))
+        if not req.comment:
+            req.comment = _s(r.get("message"))
+        filled += 1
+    return filled
+
+
 # ==================== 缓存 / 去重 / 持久化 ====================
 
 
