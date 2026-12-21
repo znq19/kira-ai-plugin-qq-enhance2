@@ -222,7 +222,7 @@ async def e2e_group_portrait():
         def is_group_message(self):
             return True
         class session:
-            session_id = "188395693"
+            session_id = "990001888"
 
     out = await tool.execute(Ev(), group_portrait="https://a.com/g.png")
     return calls, out
@@ -234,7 +234,7 @@ print(f"  调用: {portrait_calls}")
 print(f"  输出: {gout}")
 check("调用了 set_group_portrait", len(portrait_calls) == 1)
 check("参数含 group_id",
-      bool(portrait_calls) and portrait_calls[0][1].get("group_id") == "188395693")
+      bool(portrait_calls) and portrait_calls[0][1].get("group_id") == "990001888")
 check("参数含 file",
       bool(portrait_calls) and portrait_calls[0][1].get("file") == "https://a.com/g.png")
 

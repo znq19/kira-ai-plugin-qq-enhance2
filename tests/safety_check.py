@@ -42,7 +42,7 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-SID = "napcat:gm:188395693"
+SID = "napcat:gm:990001888"
 now = int(time.time())
 
 print("\n=== 1. 昵称里的 XML 标签（破坏 prompt 格式的风险）===")

@@ -33,7 +33,7 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-URL = "https://p.qlogo.cn/gh/115985242/115985242/640"
+URL = "https://p.qlogo.cn/gh/990000009/990000009/640"
 _TMPDIR = tempfile.mkdtemp(prefix="qqe2_avatar_")
 
 

@@ -19,10 +19,10 @@ from tests.real_adapter import _has_real_framework, make_real_adapter  # noqa: E
 pytestmark = pytest.mark.skipif(
     not _has_real_framework(), reason="需要真实 KiraAI 框架")
 
-SELF_ID = "3003003"
-GID = 188395693
+SELF_ID = "990000002"
+GID = 990001888
 SID = f"napcat:gm:{GID}"
-FRIEND_QQ = "2386319623"
+FRIEND_QQ = "990000004"
 
 
 def check(name, cond, detail=""):
@@ -193,7 +193,7 @@ def test_poll_path_end_to_end():
     async def run():
         payload = {"status": "ok", "data": {
             "join_requests": [{
-                "request_id": 900, "invitor_uin": 2386319623,
+                "request_id": 900, "invitor_uin": 990000004,
                 "invitor_nick": "拾雨", "group_id": GID, "group_name": "绿岛",
                 "message": "求进群", "checked": False, "actor": 0,
                 "requester_nick": "拾雨",
@@ -216,7 +216,7 @@ def test_poll_path_end_to_end():
 
         # 新一条 → 通知
         payload["data"]["join_requests"].append({
-            "request_id": 901, "invitor_uin": 3322046929,
+            "request_id": 901, "invitor_uin": 990000014,
             "invitor_nick": "香菇", "group_id": GID, "group_name": "绿岛",
             "message": "我也来", "checked": False, "actor": 0,
             "requester_nick": "香菇",
@@ -428,14 +428,14 @@ def test_snowluma_22_notice_and_pending():
     async def run():
         adapter, queue, calls = make_real_adapter(
             self_id=SELF_ID, adapter_name="snowluma",
-            nicknames={"3506046659": "hliko", "123456": "拉比"},
+            nicknames={"990000005": "hliko", "123456": "拉比"},
         )
         inst, published = await build_plugin(adapter, {"request_group_join": True})
         inst._bot_active[SID] = time.time()
         event = {
             "post_type": "request", "request_type": "group",
             "sub_type": "invite", "group_id": GID,
-            "user_id": 3506046659, "invited_id": 123456,
+            "user_id": 990000005, "invited_id": 123456,
             "comment": "", "time": int(time.time()),
             "self_id": int(SELF_ID),
             "flag": f"slreq:1:1796212368671878:{GID}:22:0",
@@ -445,12 +445,12 @@ def test_snowluma_22_notice_and_pending():
         req = inst.request_center.pending("snowluma")[0]
         check("22 kind=group_join", req.kind == "group_join", req.kind)
         check("22 申请人", req.user_id == "123456", req.user_id)
-        check("22 邀请人", req.inviter_id == "3506046659", req.inviter_id)
+        check("22 邀请人", req.inviter_id == "990000005", req.inviter_id)
         check("22 发布 1 条通知", len(published) == 1, str(len(published)))
         text = "".join(e.repr for e in published[0].message.chain)
         check("通知含申请人 QQ", "123456" in text, text)
         check("通知含申请人昵称", "拉比" in text, text)
-        check("通知含邀请人 QQ", "3506046659" in text, text)
+        check("通知含邀请人 QQ", "990000005" in text, text)
         check("通知含邀请人昵称", "hliko" in text, text)
         check("不再写成邀请 bot", "邀请你加入群" not in text, text)
         await stop(inst)
@@ -465,7 +465,7 @@ def test_legacy_snowluma_poll_fills_applicant_from_ignored_notifies():
             "message": "", "checked": False,
             "flag": f"slreq:1:1797832968533576:{GID}:2:0",
         }
-        ignored_row = dict(legacy_row, requester_uin=2336377720,
+        ignored_row = dict(legacy_row, requester_uin=990000003,
                            requester_nick="没礼帽", message="让我进群")
         adapter, queue, calls = make_real_adapter(
             self_id=SELF_ID, adapter_name="snowluma",
@@ -478,7 +478,7 @@ def test_legacy_snowluma_poll_fills_applicant_from_ignored_notifies():
         await inst._scan_group_requests(silent=True)
         pend = inst.request_center.pending("snowluma")
         check("轮询入库 1 条", len(pend) == 1, str(pend))
-        check("申请人 QQ 补全", pend[0].user_id == "2336377720", pend[0].user_id)
+        check("申请人 QQ 补全", pend[0].user_id == "990000003", pend[0].user_id)
         check("昵称补全", pend[0].user_name == "没礼帽", pend[0].user_name)
         check("调用了 get_group_ignored_notifies",
               any(a == "get_group_ignored_notifies" for a, _ in calls), str(calls))

@@ -68,17 +68,17 @@ def _args(calls, action):
 def test_self_id_from_event_never_empty():
     """self_id 注册表为空时，用事件自带 self_id —— 绝不发 user_id=""。"""
     bot = _Bot({
-        "get_login_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}},
+        "get_login_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}},
         "get_stranger_info": {"status": "ok", "data": {
-            "user_id": 3003003, "nickname": "紫小贱", "sex": "unknown", "long_nick": "签名",
+            "user_id": 990000002, "nickname": "紫小贱", "sex": "unknown", "long_nick": "签名",
         }},
     })
     tool = _tool(_Adapter(bot, config={}), self_id="")
-    out = asyncio.run(tool.execute(_Ev("3003003")))
+    out = asyncio.run(tool.execute(_Ev("990000002")))
 
     assert "紫小贱" in out
     sent = _args(bot.calls, "get_stranger_info")
-    assert sent and sent[0]["user_id"] == "3003003", sent
+    assert sent and sent[0]["user_id"] == "990000002", sent
     assert all(p.get("user_id") not in ("", None) for p in sent), sent
 
 
@@ -96,18 +96,18 @@ def test_napcat_long_nick_and_cdn_avatar():
     """NapCat 真实返回：昵称/性别有，签名在 long_nick，头像字段完全没有。"""
     bot = _Bot({
         "get_stranger_info": {"status": "ok", "data": {
-            "user_id": 769690776, "nickname": "周武", "sex": "male",
+            "user_id": 990000001, "nickname": "周武", "sex": "male",
             "age": 20, "qid": "", "long_nick": "今天也要开心",
             "remark": "", "level": 3, "login_days": 100,
         }},
     })
     tool = _tool(_Adapter(bot, config={}))
-    out = asyncio.run(tool.execute(_Ev("3003003"), user_id="769690776"))
+    out = asyncio.run(tool.execute(_Ev("990000002"), user_id="990000001"))
 
     assert "周武" in out
     assert "今天也要开心" in out, out
     assert "男" in out
-    assert "q1.qlogo.cn/g?b=qq&nk=769690776&s=640" in out, out
+    assert "q1.qlogo.cn/g?b=qq&nk=990000001&s=640" in out, out
     assert "（该协议端未提供）" not in out.split("头像")[0], out
 
 
@@ -155,12 +155,12 @@ def test_get_qq_avatar_used_for_non_numeric_id():
 def test_timeout_self_still_shows_login_info():
     """get_stranger_info 超时：查自己时用 get_login_info 兜底，不整条失败。"""
     bot = _Bot(
-        {"get_login_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}}},
+        {"get_login_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}}},
         raises=asyncio.TimeoutError(),
         raise_for=("get_stranger_info",),
     )
-    tool = _tool(_Adapter(bot, config={"bot_pid": "3003003"}))
-    out = asyncio.run(tool.execute(_Ev("3003003")))
+    tool = _tool(_Adapter(bot, config={"bot_pid": "990000002"}))
+    out = asyncio.run(tool.execute(_Ev("990000002")))
 
     assert "紫小贱" in out, out
     assert "超时" in out, out
@@ -182,20 +182,20 @@ def test_group_tool_self_id_fallback():
 
     class _Ev2(_Ev):
         class session:
-            session_id = "188395693"
+            session_id = "990001888"
 
         def is_group_message(self):
             return True
 
     bot = _Bot({"get_group_member_info": {"status": "ok", "data": {
-        "user_id": 3003003, "nickname": "紫小贱", "card": "", "title": "", "role": "member",
+        "user_id": 990000002, "nickname": "紫小贱", "card": "", "title": "", "role": "member",
     }}})
     tool = QQGroupProfileTool(ctx=None, adapter=_Adapter(bot), self_id="")
-    out = asyncio.run(tool.execute(_Ev2("3003003")))
+    out = asyncio.run(tool.execute(_Ev2("990000002")))
 
     assert "紫小贱" in out
     sent = _args(bot.calls, "get_group_member_info")
-    assert sent and sent[0]["user_id"] == "3003003", sent
+    assert sent and sent[0]["user_id"] == "990000002", sent
 
 
 def test_group_tool_no_self_id_no_call():
@@ -203,7 +203,7 @@ def test_group_tool_no_self_id_no_call():
 
     class _Ev2(_Ev):
         class session:
-            session_id = "188395693"
+            session_id = "990001888"
 
         def is_group_message(self):
             return True
@@ -230,9 +230,9 @@ class _EvWithMsgs(_Ev):
 
 def _self_tables(**extra):
     t = {
-        "get_login_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}},
+        "get_login_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}},
         "get_stranger_info": {"status": "ok", "data": {
-            "user_id": 3003003, "nickname": "紫小贱", "long_nick": "签名",
+            "user_id": 990000002, "nickname": "紫小贱", "long_nick": "签名",
         }},
         "set_qq_avatar": {"status": "ok", "data": None},
     }
@@ -245,8 +245,8 @@ def test_avatar_recent_uses_latest_image():
     from core.chat.message_elements import Image
 
     bot = _Bot(_self_tables())
-    tool = _tool(_Adapter(bot, config={}), self_id="3003003")
-    ev = _EvWithMsgs("3003003", [
+    tool = _tool(_Adapter(bot, config={}), self_id="990000002")
+    ev = _EvWithMsgs("990000002", [
         _Msg([Image("https://example.com/old.jpg")]),
         _Msg([Image("https://example.com/new.jpg")]),
     ])
@@ -258,8 +258,8 @@ def test_avatar_recent_uses_latest_image():
 
 def test_avatar_recent_without_image():
     bot = _Bot(_self_tables())
-    tool = _tool(_Adapter(bot, config={}), self_id="3003003")
-    out = asyncio.run(tool.execute(_EvWithMsgs("3003003", [_Msg([])]), avatar="recent"))
+    tool = _tool(_Adapter(bot, config={}), self_id="990000002")
+    out = asyncio.run(tool.execute(_EvWithMsgs("990000002", [_Msg([])]), avatar="recent"))
     assert "没有图片" in out, out
     assert _args(bot.calls, "set_qq_avatar") == []
 
@@ -268,20 +268,20 @@ def test_avatar_set_failure_reason_surfaced():
     """NapCat 用 throw 报错，原因要原样透给用户（而不是笼统说"不支持"）。"""
     bot = _Bot(_self_tables(), raises=RuntimeError("头像xxx设置失败,file字段可能格式不正确"),
                raise_for=("set_qq_avatar",))
-    tool = _tool(_Adapter(bot, config={}), self_id="3003003")
-    out = asyncio.run(tool.execute(_Ev("3003003"), avatar="https://example.com/x.jpg"))
+    tool = _tool(_Adapter(bot, config={}), self_id="990000002")
+    out = asyncio.run(tool.execute(_Ev("990000002"), avatar="https://example.com/x.jpg"))
     assert "file字段可能格式不正确" in out, out
     assert "可能不支持" not in out, out
 
 
 class _Session:
-    def __init__(self, session_type="gm", session_id="188395693"):
+    def __init__(self, session_type="gm", session_id="990001888"):
         self.session_type = session_type
         self.session_id = session_id
 
 
 class _EvGroup(_Ev):
-    def __init__(self, self_id="", group_id="188395693", messages=None):
+    def __init__(self, self_id="", group_id="990001888", messages=None):
         super().__init__(self_id)
         self.session = _Session("gm", group_id)
         self.messages = messages or []
@@ -294,15 +294,15 @@ def test_group_query_shows_card_as_extra_line():
     """群聊里查资料：昵称 + **额外**群名片（两者并存，不是替代）。"""
     bot = _Bot({
         "get_stranger_info": {"status": "ok", "data": {
-            "user_id": 769690776, "nickname": "周武", "sex": "male",
+            "user_id": 990000001, "nickname": "周武", "sex": "male",
             "long_nick": "签名",
         }},
         "get_group_member_info": {"status": "ok", "data": {
-            "user_id": 769690776, "card": "老王", "nickname": "周武", "role": "admin",
+            "user_id": 990000001, "card": "老王", "nickname": "周武", "role": "admin",
         }},
     })
     out = asyncio.run(_tool(_Adapter(bot, config={})).execute(
-        _EvGroup("3003003"), user_id="769690776"))
+        _EvGroup("990000002"), user_id="990000001"))
 
     assert "昵称：周武" in out, out
     assert "群名片：老王" in out, out
@@ -322,11 +322,11 @@ def test_signature_uses_set_self_longnick():
     """修改签名：NapCat 专用 set_self_longnick（longNick），不再只靠 set_qq_profile。"""
     bot = _Bot({
         "set_self_longnick": {"status": "ok", "data": None},
-        "get_login_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}},
-        "get_stranger_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}},
+        "get_login_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}},
+        "get_stranger_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}},
     })
-    out = asyncio.run(_tool(_Adapter(bot, config={}), self_id="3003003").execute(
-        _Ev("3003003"), personal_note="新签名"))
+    out = asyncio.run(_tool(_Adapter(bot, config={}), self_id="990000002").execute(
+        _Ev("990000002"), personal_note="新签名"))
     sent = _args(bot.calls, "set_self_longnick")
     assert sent and sent[0]["longNick"] == "新签名", bot.calls
     assert "个性签名已更新" in out, out
@@ -337,11 +337,11 @@ def test_signature_fallback_to_set_qq_profile():
     """协议端不支持 set_self_longnick 时回退 OB11 personal_note。"""
     bot = _Bot({
         "set_qq_profile": {"status": "ok", "data": None},
-        "get_login_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}},
-        "get_stranger_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "紫小贱"}},
+        "get_login_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}},
+        "get_stranger_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "紫小贱"}},
     })
-    out = asyncio.run(_tool(_Adapter(bot, config={}), self_id="3003003").execute(
-        _Ev("3003003"), personal_note="新签名"))
+    out = asyncio.run(_tool(_Adapter(bot, config={}), self_id="990000002").execute(
+        _Ev("990000002"), personal_note="新签名"))
     sent = _args(bot.calls, "set_qq_profile")
     assert sent and sent[0].get("personal_note") == "新签名", bot.calls
     assert "个性签名已更新" in out, out
@@ -350,16 +350,16 @@ def test_signature_fallback_to_set_qq_profile():
 def test_signature_failure_reported():
     """两个接口都失败 → 明确报错（不能静默当成功）。"""
     bot = _Bot({"set_qq_profile": {"status": "failed", "wording": "无权限"},
-                "get_login_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "x"}},
-                "get_stranger_info": {"status": "ok", "data": {"user_id": 3003003, "nickname": "x"}}})
-    out = asyncio.run(_tool(_Adapter(bot, config={}), self_id="3003003").execute(
-        _Ev("3003003"), personal_note="新签名"))
+                "get_login_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "x"}},
+                "get_stranger_info": {"status": "ok", "data": {"user_id": 990000002, "nickname": "x"}}})
+    out = asyncio.run(_tool(_Adapter(bot, config={}), self_id="990000002").execute(
+        _Ev("990000002"), personal_note="新签名"))
     assert "个性签名修改失败" in out, out
 
 
 # ==================== 群名片修改（qq_group_profile）====================
 
-def _group_tool(bot, self_id="3003003"):
+def _group_tool(bot, self_id="990000002"):
     from tools.qq_group_profile import QQGroupProfileTool
     return QQGroupProfileTool(ctx=None, adapter=_Adapter(bot), self_id=self_id)
 
@@ -369,14 +369,14 @@ def test_group_card_update_own():
     bot = _Bot({
         "set_group_card": {"status": "ok", "data": None},
         "get_group_member_info": {"status": "ok", "data": {
-            "user_id": 3003003, "nickname": "紫小贱", "card": "新名片",
+            "user_id": 990000002, "nickname": "紫小贱", "card": "新名片",
             "title": "", "role": "admin",
         }},
     })
-    out = asyncio.run(_group_tool(bot).execute(_EvGroup("3003003"), card="新名片"))
+    out = asyncio.run(_group_tool(bot).execute(_EvGroup("990000002"), card="新名片"))
     sent = _args(bot.calls, "set_group_card")
     assert sent, bot.calls
-    assert sent[0] == {"group_id": "188395693", "user_id": "3003003", "card": "新名片"}, sent
+    assert sent[0] == {"group_id": "990001888", "user_id": "990000002", "card": "新名片"}, sent
     assert "群名片：新名片" in out, out
 
 
@@ -385,10 +385,10 @@ def test_group_card_clear_with_empty_string():
     bot = _Bot({
         "set_group_card": {"status": "ok", "data": None},
         "get_group_member_info": {"status": "ok", "data": {
-            "user_id": 3003003, "nickname": "紫小贱", "card": "", "title": "", "role": "member",
+            "user_id": 990000002, "nickname": "紫小贱", "card": "", "title": "", "role": "member",
         }},
     })
-    asyncio.run(_group_tool(bot).execute(_EvGroup("3003003"), card=""))
+    asyncio.run(_group_tool(bot).execute(_EvGroup("990000002"), card=""))
     sent = _args(bot.calls, "set_group_card")
     assert sent and sent[0]["card"] == "", sent
 
@@ -398,7 +398,7 @@ def test_group_card_query_other_readonly():
     bot = _Bot({"get_group_member_info": {"status": "ok", "data": {
         "user_id": 1001, "nickname": "张三", "card": "老张", "title": "活跃", "role": "member",
     }}})
-    out = asyncio.run(_group_tool(bot).execute(_EvGroup("3003003"), user_id="1001"))
+    out = asyncio.run(_group_tool(bot).execute(_EvGroup("990000002"), user_id="1001"))
     assert "群名片：老张" in out and "昵称：张三" in out and "头衔：活跃" in out, out
     assert _args(bot.calls, "set_group_card") == []
 
@@ -413,8 +413,8 @@ def test_avatar_local_path_inlined_as_base64():
     f.close()
     try:
         bot = _Bot(_self_tables())
-        tool = _tool(_Adapter(bot, config={}), self_id="3003003")
-        out = asyncio.run(tool.execute(_Ev("3003003"), avatar=f.name))
+        tool = _tool(_Adapter(bot, config={}), self_id="990000002")
+        out = asyncio.run(tool.execute(_Ev("990000002"), avatar=f.name))
         sent = _args(bot.calls, "set_qq_avatar")
         assert sent, out
         assert sent[0]["file"].startswith("base64://"), sent[0]["file"][:40]
@@ -426,8 +426,8 @@ def test_avatar_local_path_inlined_as_base64():
 def test_avatar_missing_local_path_errors_early():
     """路径不存在 → 明确报错，不发 API（协议端的报错太模糊）。"""
     bot = _Bot(_self_tables())
-    tool = _tool(_Adapter(bot, config={}), self_id="3003003")
-    out = asyncio.run(tool.execute(_Ev("3003003"), avatar="/nope/not-here.png"))
+    tool = _tool(_Adapter(bot, config={}), self_id="990000002")
+    out = asyncio.run(tool.execute(_Ev("990000002"), avatar="/nope/not-here.png"))
     assert "本地文件不存在" in out, out
     assert _args(bot.calls, "set_qq_avatar") == []
 
@@ -438,7 +438,7 @@ def _counting_tool(avatar_describe=True):
     bot = _Bot({"get_stranger_info": {"status": "ok", "data": {
         "user_id": 1001, "nickname": "张三", "sex": 1,
     }}})
-    tool = QQProfileTool(ctx=None, adapter=_Adapter(bot), self_id="3003003",
+    tool = QQProfileTool(ctx=None, adapter=_Adapter(bot), self_id="990000002",
                          avatar_describe=avatar_describe)
     calls = {"n": 0}
 
@@ -453,7 +453,7 @@ def _counting_tool(avatar_describe=True):
 def test_avatar_describe_config_off_skips_vlm():
     """配置关闭 → 连 VLM 都不调，只回头像链接。"""
     tool, _bot, calls = _counting_tool(avatar_describe=False)
-    out = asyncio.run(tool.execute(_Ev("3003003"), user_id="1001"))
+    out = asyncio.run(tool.execute(_Ev("990000002"), user_id="1001"))
     assert calls["n"] == 0, calls
     assert "q1.qlogo.cn" in out, out
 
@@ -461,7 +461,7 @@ def test_avatar_describe_config_off_skips_vlm():
 def test_look_avatar_false_skips_vlm():
     """配置开着，但本次 look_avatar=false → 跳过识别（bot 自己决定）。"""
     tool, _bot, calls = _counting_tool(avatar_describe=True)
-    out = asyncio.run(tool.execute(_Ev("3003003"), user_id="1001", look_avatar=False))
+    out = asyncio.run(tool.execute(_Ev("990000002"), user_id="1001", look_avatar=False))
     assert calls["n"] == 0, calls
     assert "q1.qlogo.cn" in out, out
 
@@ -469,7 +469,7 @@ def test_look_avatar_false_skips_vlm():
 def test_avatar_describe_default_calls_vlm():
     """默认开启 + 未传 look_avatar → 识别一次。"""
     tool, _bot, calls = _counting_tool(avatar_describe=True)
-    out = asyncio.run(tool.execute(_Ev("3003003"), user_id="1001"))
+    out = asyncio.run(tool.execute(_Ev("990000002"), user_id="1001"))
     assert calls["n"] == 1, calls
     assert "一个卡通头像" in out, out
 

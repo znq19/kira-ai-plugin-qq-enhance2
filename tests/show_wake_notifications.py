@@ -28,9 +28,9 @@ sys.path.insert(0, str(KIRAAI))
 sys.path.insert(0, str(ROOT))
 os.chdir(KIRAAI)
 
-SELF = "3991867505"
+SELF = "990000006"
 SELF_NICK = "紫小贱"
-GID = 188395693
+GID = 990001888
 SID = f"napcat:gm:{GID}"
 
 
@@ -141,18 +141,18 @@ async def main():
         raw_poke = {
             "post_type": "notice", "notice_type": "notify", "sub_type": "poke",
             "time": int(time.time()), "self_id": int(SELF),
-            "user_id": 769690776, "target_id": int(SELF), "group_id": GID,
+            "user_id": 990000001, "target_id": int(SELF), "group_id": GID,
             "raw_info": [{}, {}, {"txt": "戳了戳"}, {}, {"txt": ""}],
         }
         motion, obj = QQIMCapability._extract_poke_texts(raw_poke)
         # 框架原文（core/adapter/src/qq/im.py:458）
-        poke_text = f"[Poke 用户769690776(周武){motion}你{obj}]"
+        poke_text = f"[Poke 用户990000001(周武){motion}你{obj}]"
         print("\n── 1. 别人戳 bot " + "─" * 55)
         print("   来源 : 框架 QQIMCapability._on_notice_message（不是本插件）")
         print("   is_notice=True, is_mentioned=True（框架置位 → 触发对话）")
         _now = datetime.now().strftime("%b %d %Y %H:%M %a")
         print("   LLM 实际看到：")
-        print(f"   [{_now}] Notice [group_id: {GID}, user_id: 769690776] | {poke_text}")
+        print(f"   [{_now}] Notice [group_id: {GID}, user_id: 990000001] | {poke_text}")
 
         # ---------- 2. 自己消息被贴表情 ----------
         ev = QQEvent(eid="e1", etype=E_EMOJI_LIKE, sid=SID, ts=int(time.time()),

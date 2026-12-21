@@ -2,7 +2,7 @@
 
 用户实机反馈：
     别人戳 bot → 群动态里出现
-    `用户769690776(周武) 戳了戳 用户3991867505(紫小贱)`
+    `用户990000001(周武) 戳了戳 用户990000006(紫小贱)`
     —— "这个也不应该有，我们动态只记其他用户对其他用户的"。
 
 本文件验证 **每一种事件类型** 在 actor/target 涉及 bot 时都不进群动态，
@@ -23,8 +23,8 @@ from qq_core.event_normalizer import (
     E_TITLE, E_CARD, E_ADMIN, E_KICKED_SELF, E_TITLE_SELF,
 )
 
-SELF = "3991867505"
-GID = 188395693
+SELF = "990000006"
+GID = 990001888
 SID = f"napcat:gm:{GID}"
 
 
@@ -266,13 +266,13 @@ def test_env_show_time_toggle():
     from qq_core.env_renderer import render_env_summary
 
     now = 1_000_000
-    ev = _ev("p1", E_POKE, now - 10, actor="769690776", actor_name="周武",
-             target="3991867505", target_name="紫小贱")
+    ev = _ev("p1", E_POKE, now - 10, actor="990000001", actor_name="周武",
+             target="990000006", target_name="紫小贱")
     on = render_env_summary([ev], now=now, show_time=True)
     off = render_env_summary([ev], now=now, show_time=False)
-    assert "截至" in on and "用户769690776(周武)" in on, on
+    assert "截至" in on and "用户990000001(周武)" in on, on
     assert re.search(r"·\s\d{2}:\d{2}:\d{2}\s", on), on
-    assert "用户769690776(周武)" in off, off
+    assert "用户990000001(周武)" in off, off
     # 关掉时间后不应出现 "· HH:MM "
     assert not re.search(r"·\s\d{2}:\d{2}:\d{2}\s", off), off
 
@@ -308,8 +308,8 @@ def test_resolve_cache_seconds():
     async def run(ttl):
         a = _A()
         r = NameResolver(ttl=ttl)
-        await r.resolve(a, "napcat", "188395693", "1001")
-        await r.resolve(a, "napcat", "188395693", "1001")
+        await r.resolve(a, "napcat", "990001888", "1001")
+        await r.resolve(a, "napcat", "990001888", "1001")
         return a.bot.calls
 
     assert asyncio.run(run(10)) == 1, "10 秒内第二次应命中缓存"
@@ -338,20 +338,20 @@ def test_profile_like_actor_fallback():
     # NapCat / SnowLuma
     ev = normalize_notice(
         {"notice_type": "notify", "sub_type": "profile_like",
-         "operator_id": 769690776, "operator_nick": "周武", "times": 10},
-        sid="s", self_id="3991867505")
-    assert ev.etype == E_PROFILE_LIKE_SELF and ev.actor == "769690776"
+         "operator_id": 990000001, "operator_nick": "周武", "times": 10},
+        sid="s", self_id="990000006")
+    assert ev.etype == E_PROFILE_LIKE_SELF and ev.actor == "990000001"
 
     # 变体：只有 user_id
     ev2 = normalize_notice(
         {"notice_type": "notify", "sub_type": "profile_like",
          "user_id": 1001, "times": 2},
-        sid="s", self_id="3991867505")
+        sid="s", self_id="990000006")
     assert ev2.actor == "1001", ev2.actor
 
     # 两者都有 → operator_id 优先
     ev3 = normalize_notice(
         {"notice_type": "notify", "sub_type": "profile_like",
          "user_id": 111, "operator_id": 222, "times": 1},
-        sid="s", self_id="3991867505")
+        sid="s", self_id="990000006")
     assert ev3.actor == "222", ev3.actor

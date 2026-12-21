@@ -199,7 +199,7 @@ def normalize_notice(
         #       协议层 packages/protocol/src/msg-push/decoders/event-0x210.ts:decodeFriendPoke）
         #   · NapCat / LLOneBot 私聊：user_id = 发起者，无 sender_id。
         # 实机踩坑（2026-11-18 10:20）：bot 主动戳周武 → SnowLuma 报
-        #   user_id=769690776(周武/peer) sender_id=583893217(bot) target_id=769690776
+        #   user_id=990000001(周武/peer) sender_id=990000007(bot) target_id=990000001
         # 旧代码只看 user_id ⇒ 记成"周武 戳了戳 周武"，既冤枉用户又污染私聊上下文。
         # 群 poke 三家都用 user_id=发起者（SnowLuma group_poke: userUin=uin_str1=actor），
         # 所以只在**非群聊**时才改用 sender_id。

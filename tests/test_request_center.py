@@ -44,15 +44,15 @@ def check(name, cond, detail=""):
 def test_event_friend_and_group():
     friend = normalize_event({
         "post_type": "request", "request_type": "friend",
-        "user_id": 2386319623, "comment": "你好", "flag": "ft-1",
+        "user_id": 990000004, "comment": "你好", "flag": "ft-1",
     }, "napcat", SELF)[0]
     check("好友事件 kind", friend.kind == KIND_FRIEND)
-    check("好友事件 QQ", friend.user_id == "2386319623")
+    check("好友事件 QQ", friend.user_id == "990000004")
     check("好友事件 flag", friend.flag == "ft-1")
 
     add = normalize_event({
         "post_type": "request", "request_type": "group", "sub_type": "add",
-        "group_id": 500, "user_id": 2386319623, "comment": "求进群", "flag": "g-1",
+        "group_id": 500, "user_id": 990000004, "comment": "求进群", "flag": "g-1",
     }, "napcat", SELF)[0]
     check("加群事件 kind", add.kind == KIND_GROUP_JOIN)
     check("加群事件群号", add.group_id == "500")
@@ -80,7 +80,7 @@ def test_napcat_system_msg():
             "checked": False, "actor": 12345,
         }],
         "join_requests": [{
-            "request_id": 222, "invitor_uin": 2386319623,
+            "request_id": 222, "invitor_uin": 990000004,
             "invitor_nick": "拾雨", "group_id": 500, "group_name": "G",
             "message": "hi", "checked": False, "actor": 0,
             "requester_nick": "拾雨",
@@ -92,14 +92,14 @@ def test_napcat_system_msg():
     check("NapCat 邀请用 actor 兜底", inv.user_id == "12345", inv.user_id)
     check("NapCat 邀请 flag=request_id", inv.flag == "111")
     join = by_kind[KIND_GROUP_JOIN]
-    check("NapCat 申请人取 invitor_uin", join.user_id == "2386319623", join.user_id)
+    check("NapCat 申请人取 invitor_uin", join.user_id == "990000004", join.user_id)
     check("NapCat 申请人昵称", join.user_name == "拾雨", join.user_name)
 
 
 def test_llonebot_system_msg():
     payload = {"status": "ok", "data": {
         "join_requests": [{
-            "request_id": 1, "requester_uin": 2386319623,
+            "request_id": 1, "requester_uin": 990000004,
             "requester_nick": "拾雨", "message": "hi", "group_id": 500,
             "group_name": "G", "checked": False, "actor": 999,
         }],
@@ -110,7 +110,7 @@ def test_llonebot_system_msg():
     }}
     reqs = normalize_system_msg(payload, "llonebot", SELF)
     by_kind = {r.kind: r for r in reqs}
-    check("LLO 申请人", by_kind[KIND_GROUP_JOIN].user_id == "2386319623")
+    check("LLO 申请人", by_kind[KIND_GROUP_JOIN].user_id == "990000004")
     check("LLO 邀请人", by_kind[KIND_GROUP_INVITE].user_id == "12345")
 
 
@@ -123,8 +123,8 @@ def test_snowluma_system_msg():
     payload = {"status": "ok", "data": [
         {   # 新版 SnowLuma（>=2.4.1）普通加群：eventType=1
             "group_id": 500, "group_name": "G", "request_id": 3,
-            "requester_uin": 2386319623, "requester_nick": "拾雨",
-            "target_uin": 2386319623, "target_nick": "拾雨",
+            "requester_uin": 990000004, "requester_nick": "拾雨",
+            "target_uin": 990000004, "target_nick": "拾雨",
             "invitor_uin": 0, "invitor_nick": "", "message": "hi",
             "checked": False, "flag": "slreq:1:3:500:1:0",
         },
@@ -143,7 +143,7 @@ def test_snowluma_system_msg():
         },
         {   # 旧版 SnowLuma 的真加群申请：eventType=2（无 target 字段）—— 线上踩坑
             "group_id": 700, "group_name": "I", "request_id": 6,
-            "requester_uin": 2336377720, "requester_nick": "没礼帽",
+            "requester_uin": 990000003, "requester_nick": "没礼帽",
             "invitor_uin": 0, "invitor_nick": "", "message": "",
             "checked": False, "flag": "slreq:1:6:700:2:0",
         },
@@ -151,7 +151,7 @@ def test_snowluma_system_msg():
     reqs = normalize_system_msg(payload, "snowluma", SELF)
     by_flag = {r.flag: r for r in reqs}
     check("SL 新版 add → join", by_flag["slreq:1:3:500:1:0"].kind == KIND_GROUP_JOIN
-          and by_flag["slreq:1:3:500:1:0"].user_id == "2386319623")
+          and by_flag["slreq:1:3:500:1:0"].user_id == "990000004")
     check("SL 旧版自邀(10) → invite",
           by_flag["slreq:1:4:600:10:0"].kind == KIND_GROUP_INVITE,
           by_flag["slreq:1:4:600:10:0"].kind)
@@ -160,7 +160,7 @@ def test_snowluma_system_msg():
           by_flag["slreq:1:5:600:2:0"].kind)
     check("SL 旧版加群(2，无 target) → join（本次修复核心）",
           by_flag["slreq:1:6:700:2:0"].kind == KIND_GROUP_JOIN
-          and by_flag["slreq:1:6:700:2:0"].user_id == "2336377720",
+          and by_flag["slreq:1:6:700:2:0"].user_id == "990000003",
           by_flag["slreq:1:6:700:2:0"].kind)
     check("SL flag 解析", parse_snowluma_flag("slreq:1:4:600:2:0") == 2)
 
@@ -169,8 +169,8 @@ def test_snowluma_242_system_msg():
     payload = {"status": "ok", "data": [
         {
             "group_id": 500, "group_name": "G", "request_id": 31,
-            "requester_uin": 2386319623, "requester_nick": "拾雨",
-            "target_uin": 2386319623, "target_nick": "拾雨",
+            "requester_uin": 990000004, "requester_nick": "拾雨",
+            "target_uin": 990000004, "target_nick": "拾雨",
             "target_status": "known",
             "invitor_uin": 0, "invitor_nick": "", "invitor_status": "unknown",
             "operator_uin": 0, "operator_nick": "", "operator_status": "unknown",
@@ -187,7 +187,7 @@ def test_snowluma_242_system_msg():
     ]}
     reqs = normalize_system_msg(payload, "snowluma", SELF)
     by_kind = {r.kind: r for r in reqs}
-    check("2.4.2 add 正常", by_kind[KIND_GROUP_JOIN].user_id == "2386319623")
+    check("2.4.2 add 正常", by_kind[KIND_GROUP_JOIN].user_id == "990000004")
     inv = by_kind[KIND_GROUP_INVITE]
     check("2.4.2 邀请人未知也保留", inv is not None and inv.group_id == "600", reqs)
     check("2.4.2 邀请人未知 → 空 QQ", inv.user_id == "", inv.user_id)
@@ -198,7 +198,7 @@ def test_checked_filter_and_dedupe():
     payload = [
         {
             "group_id": 500, "group_name": "G", "request_id": 3,
-            "requester_uin": 2386319623, "requester_nick": "拾雨",
+            "requester_uin": 990000004, "requester_nick": "拾雨",
             "invitor_uin": 0, "invitor_nick": "", "message": "hi",
             "checked": True, "flag": "slreq:1:3:500:1:0",
         },
@@ -270,13 +270,13 @@ def test_snowluma_event_22_third_party_invite():
     """SnowLuma eventType=22：user_id 是邀请人，invited_id 才是申请人。"""
     req = normalize_event({
         "post_type": "request", "request_type": "group", "sub_type": "invite",
-        "group_id": 188395693, "user_id": 3506046659,
+        "group_id": 990001888, "user_id": 990000005,
         "invited_id": 111111, "comment": "",
-        "flag": "slreq:1:1796212368671878:188395693:22:0",
+        "flag": "slreq:1:1796212368671878:990001888:22:0",
     }, "snowluma", SELF)[0]
     check("22 → group_join", req.kind == KIND_GROUP_JOIN, req.kind)
     check("22 申请人是 invited_id", req.user_id == "111111", req.user_id)
-    check("22 邀请人是 user_id", req.inviter_id == "3506046659", req.inviter_id)
+    check("22 邀请人是 user_id", req.inviter_id == "990000005", req.inviter_id)
 
 def test_snowluma_event_2_self_invite():
     req = normalize_event({
@@ -298,16 +298,16 @@ def test_legacy_self_invite():
 
 def test_snowluma_poll_22():
     payload = {"status": "ok", "data": [{
-        "group_id": 188395693, "group_name": "绿岛酒吧", "request_id": 9,
+        "group_id": 990001888, "group_name": "绿岛酒吧", "request_id": 9,
         "requester_uin": 111111, "requester_nick": "拉比",
-        "invitor_uin": 3506046659, "invitor_nick": "hliko",
+        "invitor_uin": 990000005, "invitor_nick": "hliko",
         "message": "", "checked": False,
-        "flag": "slreq:1:9:188395693:22:0",
+        "flag": "slreq:1:9:990001888:22:0",
     }]}
     req = normalize_system_msg(payload, "snowluma", SELF)[0]
     check("轮询 22 → group_join", req.kind == KIND_GROUP_JOIN, req.kind)
     check("轮询 22 申请人=requester", req.user_id == "111111", req.user_id)
-    check("轮询 22 邀请人=invitor", req.inviter_id == "3506046659", req.inviter_id)
+    check("轮询 22 邀请人=invitor", req.inviter_id == "990000005", req.inviter_id)
     check("轮询 22 申请人昵称", req.user_name == "拉比", req.user_name)
 
 def test_two_applicants_same_inviter_find():
@@ -381,12 +381,12 @@ def test_snowluma_old_event_type_2_join_event():
     只要 invited_id 不是 bot 自己，就必须按加群申请处理（不能当"邀请自己"丢掉）。"""
     req = normalize_event({
         "post_type": "request", "request_type": "group", "sub_type": "invite",
-        "group_id": 700, "user_id": 3506046659, "invited_id": 2336377720,
+        "group_id": 700, "user_id": 990000005, "invited_id": 990000003,
         "comment": "", "flag": "slreq:1:7:700:2:0",
     }, "snowluma", SELF)[0]
     check("旧版 2 + invited!=self → group_join", req.kind == KIND_GROUP_JOIN, req.kind)
-    check("旧版 2 申请人=invited_id", req.user_id == "2336377720", req.user_id)
-    check("旧版 2 邀请人=user_id", req.inviter_id == "3506046659", req.inviter_id)
+    check("旧版 2 申请人=invited_id", req.user_id == "990000003", req.user_id)
+    check("旧版 2 邀请人=user_id", req.inviter_id == "990000005", req.inviter_id)
 
 
 def test_request_center_migrates_event_type_2_invites():
@@ -399,7 +399,7 @@ def test_request_center_migrates_event_type_2_invites():
         path.write_text(json.dumps({
             "pending": [
                 {"adapter": "snowluma", "kind": KIND_GROUP_INVITE,
-                 "flag": "slreq:1:9:700:2:0", "user_id": "2336377720",
+                 "flag": "slreq:1:9:700:2:0", "user_id": "990000003",
                  "group_id": "700", "ts": now},
                 {"adapter": "snowluma", "kind": KIND_GROUP_INVITE,
                  "flag": "slreq:1:10:700:10:0", "user_id": "12345",
@@ -461,19 +461,19 @@ def test_fill_from_ignored_notifies_legacy_snowluma():
     """旧版 SnowLuma 列表行缺申请人 QQ → get_group_ignored_notifies 行可补全。"""
     from qq_core.request_center import fill_from_ignored_notifies
     rows = normalize_system_msg([{
-        "group_id": 188395693, "group_name": "绿岛酒吧", "request_id": 1797832968533576,
+        "group_id": 990001888, "group_name": "绿岛酒吧", "request_id": 1797832968533576,
         "requester_uin": 0, "requester_nick": "", "invitor_uin": 0, "invitor_nick": "",
         "message": "", "checked": False,
-        "flag": "slreq:1:1797832968533576:188395693:2:0",
+        "flag": "slreq:1:1797832968533576:990001888:2:0",
     }], "snowluma", SELF)
     check("列表行缺申请人", rows and rows[0].user_id == "", str(rows))
     n = fill_from_ignored_notifies(rows, [{
-        "group_id": 188395693, "request_id": 1797832968533576,
-        "requester_uin": 2336377720, "requester_nick": "没礼帽", "message": "让我进群",
-        "flag": "slreq:1:1797832968533576:188395693:2:0",
+        "group_id": 990001888, "request_id": 1797832968533576,
+        "requester_uin": 990000003, "requester_nick": "没礼帽", "message": "让我进群",
+        "flag": "slreq:1:1797832968533576:990001888:2:0",
     }])
     check("补全 1 条", n == 1, n)
-    check("申请人 QQ 补全", rows[0].user_id == "2336377720", rows[0].user_id)
+    check("申请人 QQ 补全", rows[0].user_id == "990000003", rows[0].user_id)
     check("昵称补全", rows[0].user_name == "没礼帽", rows[0].user_name)
     check("验证消息补全", rows[0].comment == "让我进群", rows[0].comment)
     check("异形 rows 不崩", fill_from_ignored_notifies(rows, {"x": 1}) == 0)

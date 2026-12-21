@@ -83,7 +83,7 @@ def test_initialize_migrates_old_config(tmp_path, monkeypatch):
 
     async def run():
         adapter, _, _ = make_real_adapter(
-            self_id="3003003", adapter_name="napcat", nicknames={})
+            self_id="990000002", adapter_name="napcat", nicknames={})
         inst, _ = await build_plugin(adapter, {})
         try:
             assert inst.poke_action_text is True

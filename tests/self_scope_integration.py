@@ -35,8 +35,8 @@ from tests.real_adapter import (  # noqa: E402
     push_notice,
 )
 
-SELF = "3991867505"
-GID = 188395693
+SELF = "990000006"
+GID = 990001888
 SID = f"napcat:gm:{GID}"
 
 
@@ -144,7 +144,7 @@ async def main():
     adapter, calls = fresh_adapter()
     inst, _, _ = await build_plugin(adapter)
     try:
-        await feed(adapter, inst, make_poke(769690776, int(SELF), GID, SELF))
+        await feed(adapter, inst, make_poke(990000001, int(SELF), GID, SELF))
         check("store 为空", await stored_types(inst) == [], await stored_types(inst))
         check("没有调用 get_stranger_info（不需要查 bot 自己）",
               all(a != "get_stranger_info" or str(p.get("user_id")) != SELF
@@ -259,7 +259,7 @@ async def main():
     try:
         now = int(time.time())
         await inst.store.add(QQEvent(eid="1", etype=E_POKE, sid=SID, ts=now,
-                                     actor="769690776", actor_name="周武",
+                                     actor="990000001", actor_name="周武",
                                      target=SELF, target_name="紫小贱"))
         await inst.store.add(QQEvent(eid="2", etype=E_POKE, sid=SID, ts=now,
                                      actor="1001", actor_name="张三",
@@ -392,8 +392,8 @@ async def main():
         inst, pub, _ = await build_plugin(
             a, overrides={"profile_like_merge_window_seconds": 1, **overrides})
         try:
-            inst._remember_session("napcat", "769690776", SID)  # 最近在群里活跃
-            for e in await _push(a, q, make_profile_like(769690776, SELF)):
+            inst._remember_session("napcat", "990000001", SID)  # 最近在群里活跃
+            for e in await _push(a, q, make_profile_like(990000001, SELF)):
                 await inst.on_im_message(e)
             await asyncio.sleep(1.4)
             return [e.session.sid for e in pub]
@@ -407,7 +407,7 @@ async def main():
 
     sids_dm = await _like_sid({"profile_like_dm_only": True})
     print(f"       强制私聊: {sids_dm}")
-    check("开关开启 → 私聊", any(x == "napcat:dm:769690776" for x in sids_dm), sids_dm)
+    check("开关开启 → 私聊", any(x == "napcat:dm:990000001" for x in sids_dm), sids_dm)
     check("强制私聊也不落 None", all("None" not in x for x in sids_dm), sids_dm)
 
     # 没有任何历史互动 + 默认 → 回退私聊
@@ -416,12 +416,12 @@ async def main():
         a2, overrides={"profile_like_merge_window_seconds": 1,
                        "profile_like_dm_only": False})
     try:
-        for e in await _push(a2, q2, make_profile_like(769690776, SELF)):
+        for e in await _push(a2, q2, make_profile_like(990000001, SELF)):
             await inst2.on_im_message(e)
         await asyncio.sleep(1.4)
         sids2 = [e.session.sid for e in pub2]
         print(f"       无历史: {sids2}")
-        check("无历史 → 回退私聊", any(x == "napcat:dm:769690776" for x in sids2), sids2)
+        check("无历史 → 回退私聊", any(x == "napcat:dm:990000001" for x in sids2), sids2)
     finally:
         await inst2.terminate()
 
@@ -513,8 +513,8 @@ async def main():
                           "wake_others_emoji_cooldown": 0,
                           "wake_emoji_merge_seconds": merge_seconds})
         try:
-            await inst.locator.record_incoming("900911", "3967118487", "C7", "别人的消息")
-            await inst.locator.record_incoming("900912", "3967118487", "C7", "另一条消息")
+            await inst.locator.record_incoming("900911", "990000013", "C7", "别人的消息")
+            await inst.locator.record_incoming("900912", "990000013", "C7", "另一条消息")
             targets = ("900911", "900911") if same_message else ("900911", "900912")
             for i, mid in enumerate(targets):
                 eid = "4" if i == 0 else "66"

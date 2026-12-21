@@ -20,7 +20,7 @@ from qq_core.event_normalizer import (  # noqa: E402
 )
 from qq_core.env_renderer import render_env_summary  # noqa: E402
 
-BOT = "583893217"
+BOT = "990000007"
 USER = "1005"
 ADMIN = "8888"
 GROUP = "999888777"

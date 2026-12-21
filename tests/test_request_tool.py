@@ -101,9 +101,9 @@ def build_tool(*, auto=True, ask=True, protocol="napcat"):
 def seed(center):
     center.ingest([
         QQRequest(adapter="napcat", kind=KIND_FRIEND, flag="f1",
-                  user_id="2386319623", user_name="拾雨", comment="你好", ts=100),
+                  user_id="990000004", user_name="拾雨", comment="你好", ts=100),
         QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN, flag="g1",
-                  user_id="3322046929", user_name="香菇", group_id="500",
+                  user_id="990000014", user_name="香菇", group_id="500",
                   group_name="绿岛", comment="求进群", ts=101),
         QQRequest(adapter="napcat", kind=KIND_GROUP_INVITE, flag="i1",
                   user_id="12345", user_name="邀请人", group_id="600",
@@ -116,7 +116,7 @@ def test_list():
         tool, center, *_ = build_tool()
         seed(center)
         text = await tool.execute(FakeEvent(), action="list")
-        check("list 含好友", "拾雨(2386319623)" in text, text)
+        check("list 含好友", "拾雨(990000004)" in text, text)
         check("list 含加群群名", "绿岛" in text and "香菇" in text, text)
         check("list 含邀请", "[邀请]" in text, text)
         check("list 不带 flag", "f1" not in text and "slreq" not in text, text)
@@ -128,7 +128,7 @@ def test_approve_friend_with_remark():
         tool, center, adapter, _, host = build_tool()
         seed(center)
         r = await tool.execute(FakeEvent(), action="approve", kind="friend",
-                               user_id="2386319623", remark="拾雨")
+                               user_id="990000004", remark="拾雨")
         check("好友通过文案", "已通过" in r and "拾雨" in r, r)
         action, params = adapter.bot.calls[-1]
         check("调用 set_friend_add_request", action == "set_friend_add_request", action)
@@ -136,7 +136,7 @@ def test_approve_friend_with_remark():
         check("approve=True", params.get("approve") is True)
         check("NapCat 支持 remark", params.get("remark") == "拾雨", params)
         check("通过后登记回执", len(host.receipts) == 1)
-        check("通过后移出缓存", center.find("napcat", KIND_FRIEND, user_id="2386319623") is None)
+        check("通过后移出缓存", center.find("napcat", KIND_FRIEND, user_id="990000004") is None)
     asyncio.run(run())
 
 
@@ -145,7 +145,7 @@ def test_reject_group_join():
         tool, center, adapter, _, host = build_tool(protocol="llonebot")
         seed(center)
         r = await tool.execute(FakeEvent(), action="reject", kind="group_join",
-                               user_id="3322046929", group_id="500", reason="满员")
+                               user_id="990000014", group_id="500", reason="满员")
         check("拒绝文案", "已拒绝" in r, r)
         action, params = adapter.bot.calls[-1]
         check("调用 set_group_add_request", action == "set_group_add_request")
@@ -173,7 +173,7 @@ def test_snowluma_114_payloads():
         tool, center, adapter, *_ = build_tool(protocol="snowluma")
         seed(center)
         await tool.execute(FakeEvent(), action="approve", kind="friend",
-                           user_id="2386319623", remark="会被忽略")
+                           user_id="990000004", remark="会被忽略")
         action, params = adapter.bot.calls[-1]
         check("1.14 好友通过不传 remark", set(params) == {"flag", "approve"}, params)
         check("1.14 flag 用规范值", params.get("flag") == "f1")
@@ -189,10 +189,10 @@ def test_delete_friend_protocols():
         ):
             tool, _, adapter, *_ = build_tool(protocol=proto)
             await tool.execute(FakeEvent(), action="delete_friend",
-                               user_id="2386319623", block=True)
+                               user_id="990000004", block=True)
             action, params = adapter.bot.calls[-1]
             check(f"{proto} 调用 delete_friend", action == "delete_friend")
-            check(f"{proto} user_id", params.get("user_id") == "2386319623")
+            check(f"{proto} user_id", params.get("user_id") == "990000004")
             for key, val in expect.items():
                 check(f"{proto} {key}={val}", params.get(key) == val, params)
             if proto == "llonebot":
@@ -256,12 +256,12 @@ def test_auto_gate():
         tool, center, adapter, _, _ = build_tool(auto=False)
         seed(center)
         ev = FakeEvent()
-        r = await tool.execute(ev, action="approve", kind="friend", user_id="2386319623")
+        r = await tool.execute(ev, action="approve", kind="friend", user_id="990000004")
         check("auto 关 + 非主人 → 拦截", r.startswith("❌") and "ask_owner" in r, r)
         check("拦截时不调用协议端", len(adapter.bot.calls) == 0)
 
         ev.caller_is_owner = True
-        r = await tool.execute(ev, action="approve", kind="friend", user_id="2386319623")
+        r = await tool.execute(ev, action="approve", kind="friend", user_id="990000004")
         check("auto 关 + 主人 → 放行", r.startswith("✅"), r)
     asyncio.run(run())
 
@@ -343,7 +343,7 @@ def test_group_join_retry_after_stale_flag():
     async def run():
         tool, center, adapter, ctx, host = build_tool()
         req = QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN, flag="old-flag",
-                        user_id="2336377720", user_name="没礼帽", group_id="700",
+                        user_id="990000003", user_name="没礼帽", group_id="700",
                         group_name="绿岛", ts=100)
         center.ingest([req])
         calls = []
@@ -361,19 +361,19 @@ def test_group_join_retry_after_stale_flag():
         async def _scan(silent=False):
             scanned.append(silent)
             center.ingest([QQRequest(adapter="napcat", kind=KIND_GROUP_JOIN,
-                                     flag="new-flag", user_id="2336377720",
+                                     flag="new-flag", user_id="990000003",
                                      user_name="没礼帽", group_id="700",
                                      group_name="绿岛", ts=200)])
 
         host._scan_group_requests = _scan
         text = await tool.execute(FakeEvent(), action="approve", kind="group_join",
-                                  user_id="2336377720", group_id="700")
+                                  user_id="990000003", group_id="700")
         check("失败后刷新缓存", scanned == [True], str(scanned))
         check("调用两次且第二次用新 flag",
               len(calls) == 2 and calls[1][1]["flag"] == "new-flag", str(calls))
         check("重试成功返回已通过", text.startswith("✅"), text)
         check("新旧条目都已从待处理移除",
-              center.find("napcat", KIND_GROUP_JOIN, user_id="2336377720") is None,
+              center.find("napcat", KIND_GROUP_JOIN, user_id="990000003") is None,
               str(center.pending("napcat")))
     asyncio.run(run())
 
@@ -383,9 +383,9 @@ def test_delete_friend_block_string_false():
     async def run():
         tool, _, adapter, *_ = build_tool(protocol="napcat")
         await tool.execute(FakeEvent(), action="delete_friend",
-                           user_id="2386319623", block="false")
+                           user_id="990000004", block="false")
         action, params = adapter.bot.calls[-1]
         check("字符串 false → temp_block=False", params.get("temp_block") is False, params)
         check("返回文案不写已拉黑", "已拉黑" not in await tool.execute(
-            FakeEvent(), action="delete_friend", user_id="2386319623", block="false"))
+            FakeEvent(), action="delete_friend", user_id="990000004", block="false"))
     asyncio.run(run())

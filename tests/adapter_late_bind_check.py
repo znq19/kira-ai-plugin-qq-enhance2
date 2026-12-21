@@ -91,13 +91,13 @@ async def main():
     check("无适配器时 wake_scheduler 已建", inst.wake_scheduler is not None)
     check("无适配器时 adapter 为 None", inst.adapter is None, repr(inst.adapter))
 
-    adapter, queue, calls = make_real_adapter(self_id="583893217")
+    adapter, queue, calls = make_real_adapter(self_id="990000007")
     name = adapter.info.name
 
     # 2) 工具照样注册
     from core.agent.tool import ToolSet
     req = types.SimpleNamespace(tool_set=ToolSet())
-    ev = types.SimpleNamespace(adapter=adapter.info, sid=f"{name}:gm:115985242")
+    ev = types.SimpleNamespace(adapter=adapter.info, sid=f"{name}:gm:990000009")
     await inst.inject_tools(ev, req)
     names = [t.name for t in req.tool_set.tools]
     check("无适配器时仍注入 qq_profile", "qq_profile" in names, names)
@@ -107,10 +107,10 @@ async def main():
     state["adapter"] = adapter
     got, sid = inst._resolve_adapter(name)
     check("适配器出现后实时解析到活实例", got is adapter, type(got).__name__)
-    check("self_id 正确", sid == "583893217", sid)
+    check("self_id 正确", sid == "990000007", sid)
 
     # 4) 适配器被重启（新实例）→ 仍取新实例
-    adapter2, _q2, _c2 = make_real_adapter(self_id="583893217")
+    adapter2, _q2, _c2 = make_real_adapter(self_id="990000007")
     state["adapter"] = adapter2
     got2, _ = inst._resolve_adapter(name)
     check("适配器重启后解析到新实例（不是缓存僵尸）", got2 is adapter2, type(got2).__name__)
@@ -136,7 +136,7 @@ async def main():
             return object()
 
     inst.ctx.provider_mgr = _PM()
-    tool = tool_mod.QQProfileTool(ctx=inst.ctx, adapter=adapter, self_id="583893217")
+    tool = tool_mod.QQProfileTool(ctx=inst.ctx, adapter=adapter, self_id="990000007")
 
     async def _fake_desc(**kw):
         return "一只蓝猫"
@@ -149,7 +149,7 @@ async def main():
         import core.utils.common_utils as _cu
         orig_real = _cu.desc_img
         _cu.desc_img = _fake_desc
-        desc = await tool._describe_avatar("https://q1.qlogo.cn/g?b=qq&nk=769690776&s=640")
+        desc = await tool._describe_avatar("https://q1.qlogo.cn/g?b=qq&nk=990000001&s=640")
         _cu.desc_img = orig_real
     finally:
         if orig_desc is not None:
@@ -159,7 +159,7 @@ async def main():
 
     # 5.1b 群资料工具同样走桥
     group_mod = importlib.import_module(mod_name.replace("qq_profile", "qq_group_profile"))
-    gt = group_mod.QQGroupProfileTool(ctx=inst.ctx, adapter=adapter, self_id="583893217")
+    gt = group_mod.QQGroupProfileTool(ctx=inst.ctx, adapter=adapter, self_id="990000007")
     import core.utils.common_utils as _cu2
     orig2 = _cu2.desc_img
     _cu2.desc_img = _fake_desc

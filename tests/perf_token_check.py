@@ -31,7 +31,7 @@ from qq_core.event_normalizer import (
     E_RECALL, E_TITLE, E_CARD, E_ADMIN,
 )
 
-SID = "napcat:gm:188395693"
+SID = "napcat:gm:990001888"
 
 
 def est_tokens(text: str) -> float:
@@ -128,10 +128,10 @@ async def main():
 
     r = NameResolver()
     a = _A()
-    await r.resolve(a, "napcat", "188395693", "1001")
+    await r.resolve(a, "napcat", "990001888", "1001")
     t0 = time.perf_counter()
     for _ in range(10000):
-        await r.resolve(a, "napcat", "188395693", "1001")
+        await r.resolve(a, "napcat", "990001888", "1001")
     dt3 = (time.perf_counter() - t0) / 10000
     print(f"  缓存命中: {dt3*1e6:.2f} µs/次；API 调用 {a.bot.calls} 次 / 10001 查询")
     print()
@@ -141,12 +141,12 @@ async def main():
     print("=" * 70)
     from qq_core.wake_scheduler import WakeScheduler
 
-    sched = WakeScheduler(ctx=None, adapter=None, self_id="3991867505",
+    sched = WakeScheduler(ctx=None, adapter=None, self_id="990000006",
                           message_locator=None)
-    sched.remember_group_name("188395693", "绿岛酒吧")
+    sched.remember_group_name("990001888", "绿岛酒吧")
     t0 = time.perf_counter()
     for _ in range(1000):
-        await sched._get_group_name("napcat", "188395693")
+        await sched._get_group_name("napcat", "990001888")
     dt4 = (time.perf_counter() - t0) / 1000
     print(f"  群名缓存命中: {dt4*1e6:.1f} µs/次（无 API）")
     print()

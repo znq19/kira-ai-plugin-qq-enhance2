@@ -21,7 +21,7 @@ from qq_core.session_pick import (  # noqa: E402
 )
 
 ADAPTER = "qq"
-UID = "769690776"
+UID = "990000001"
 GM_A = "qq:gm:111"
 GM_B = "qq:gm:222"
 DM = f"qq:dm:{UID}"

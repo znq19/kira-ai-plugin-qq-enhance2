@@ -39,8 +39,8 @@ def check(name, cond, detail=""):
         print(f"  FAIL {name}  {detail}")
 
 
-SELF_ID = "3003003"
-GID = 188395693
+SELF_ID = "990000002"
+GID = 990001888
 SID = f"napcat:gm:{GID}"
 
 

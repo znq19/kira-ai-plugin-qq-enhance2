@@ -38,7 +38,7 @@ class _Session:
 
 
 class _Ev:
-    self_id = "583893217"
+    self_id = "990000007"
     session = _Session()
 
     @staticmethod
@@ -62,7 +62,7 @@ class _Bot:
 class _Adapter:
     def __init__(self, bot):
         self.bot = bot
-        self.config = {"bot_pid": "583893217"}
+        self.config = {"bot_pid": "990000007"}
 
 
 class _Ctx:
@@ -82,7 +82,7 @@ class _Ctx:
 
 def _tool(bot, *, describe=True):
     tool = QQGroupProfileTool(
-        ctx=_Ctx(), adapter=_Adapter(bot), self_id="583893217",
+        ctx=_Ctx(), adapter=_Adapter(bot), self_id="990000007",
         avatar_describe=describe, avatar_desc_cache_seconds=0,
     )
 
